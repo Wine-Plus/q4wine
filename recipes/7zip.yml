@@ -1,0 +1,20 @@
+id: 7zip
+name: 7-Zip 26.06
+category: Utilities
+description: File archiver (64-bit).
+prefix:
+  arch: win64
+  windows: win10
+steps:
+  - action: install
+    label: 7-Zip installer (silent)
+    url: https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe
+    sha256: 9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec
+    file_name: 7z2606-x64.exe
+    arguments: [/S]
+checks:
+  - C:\Program Files\7-Zip\7zFM.exe
+launchers:
+  - name: 7-Zip File Manager
+    path: C:\Program Files\7-Zip\7zFM.exe
+    folder: Utilities

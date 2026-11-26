@@ -1,0 +1,26 @@
+id: dotnet-desktop-app
+name: .NET Framework 4.8 desktop application
+category: Templates
+description: >-
+  Prepares a prefix for typical .NET Framework WinForms/WPF business
+  applications, then runs the installer you select.
+notes: >-
+  dotnet48 takes 10-20 minutes to install. WPF applications draw through
+  Direct3D; in virtual machines without 3D acceleration they may render
+  slowly or blank.
+prefix:
+  arch: win64
+  windows: win10
+dependencies:
+  - corefonts
+  - vcrun2022
+  - dotnet48
+steps:
+  - action: windows
+    label: Restore Windows 10 (dotnet48 switches the prefix to Windows 7)
+    version: win10
+  - action: install
+    label: Application installer
+    local: true
+    prompt: Select the application's installer (.exe or .msi)
+    patterns: ["*.exe", "*.msi"]

@@ -4,6 +4,7 @@
 #include <thread>
 
 #include "backend/dllcomponents.h"
+#include "backend/recipes.h"
 #include "backend/runner.h"
 #include "backend/winetool.h"
 #include "testutil.h"
@@ -84,6 +85,22 @@ class TestWineTool : public QObject {
     QVERIFY2(r.ok, qPrintable(r.error));
     QVERIFY(q4w::WineTool::queryRegistry(target, key, "d3d11").isEmpty());
     QCOMPARE(readFile(sys), original);
+  }
+
+  void realRecipeInstall() {
+    // Downloads the 7-Zip installer (1.6 MB): opt in with Q4WINE_TEST_NETWORK=1.
+    if (qEnvironmentVariable("Q4WINE_TEST_NETWORK") != "1") QSKIP("set Q4WINE_TEST_NETWORK=1");
+    QStringList errors;
+    const auto recipe = q4w::Recipes::load(QStringLiteral(Q4WINE_TEST_RECIPES) + "/7zip.yml", &errors);
+    QVERIFY2(recipe, qPrintable(errors.join('\n')));
+    QStringList log;
+    q4w::Task task;
+    task.log = [&](const QString &l) { log << l; };
+    q4w::RecipeOutcome outcome;
+    const q4w::Result r = q4w::Recipes::run(*recipe, target, {}, task, &outcome);
+    QVERIFY2(r.ok, qPrintable(r.error + "\n" + log.join('\n').right(3000)));
+    QCOMPARE(outcome.launchers.size(), 1);
+    QVERIFY(QFileInfo(outcome.launcherExecs.first()).isFile());
   }
 
   void cancellationStopsProcess() {

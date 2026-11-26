@@ -1,0 +1,18 @@
+id: vcrun-desktop-app
+name: Native desktop application (Visual C++ runtime)
+category: Templates
+description: >-
+  Prefix with core fonts and the Visual C++ 2015-2022 runtime for native
+  Win32/Win64 applications, then runs the installer you select.
+prefix:
+  arch: win64
+  windows: win10
+dependencies:
+  - corefonts
+  - vcrun2022
+steps:
+  - action: install
+    label: Application installer
+    local: true
+    prompt: Select the application's installer (.exe or .msi)
+    patterns: ["*.exe", "*.msi"]

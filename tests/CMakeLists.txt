@@ -8,6 +8,7 @@ set(Q4WINE_TESTS
     test_dependencies
     test_dllcomponents
     test_downloader
+    test_recipes
     test_registry
     test_repository
     test_runner
@@ -27,6 +28,7 @@ endforeach()
 
 # Talks to a real Wine build (skips without one); creates a temporary prefix.
 set_tests_properties(test_winetool PROPERTIES TIMEOUT 900 LABELS integration)
+target_compile_definitions(test_winetool PRIVATE Q4WINE_TEST_RECIPES="${CMAKE_SOURCE_DIR}/recipes")
 
 # Widget tests for the new manager dialogs (offscreen platform).
 foreach(t test_gui_runners)

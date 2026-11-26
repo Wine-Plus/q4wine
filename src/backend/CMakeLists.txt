@@ -15,6 +15,7 @@ add_library(q4wine-backend STATIC
     dllcomponents.cpp
     downloader.cpp
     paths.cpp
+    recipes.cpp
     runner.cpp
     snapshots.cpp
     winetool.cpp
@@ -35,3 +36,16 @@ target_include_directories(q4wine-backend PUBLIC
 target_link_libraries(q4wine-backend
     PUBLIC Qt6::Core Qt6::Network Qt6::Sql
     PRIVATE LibArchive::LibArchive yaml-cpp::yaml-cpp)
+
+# Bundled installation recipes.
+target_compile_definitions(q4wine-backend PRIVATE
+    Q4WINE_DATA_RECIPES_DIR="${THEMES_ENTRY_PATH}/recipes")
+if (NOT RELEASE)
+    target_compile_definitions(q4wine-backend PRIVATE
+        Q4WINE_SOURCE_RECIPES_DIR="${CMAKE_SOURCE_DIR}/recipes")
+endif ()
+if (RELEASE)
+    install(DIRECTORY ${CMAKE_SOURCE_DIR}/recipes/
+            DESTINATION ${THEMES_ENTRY_PATH}/recipes
+            FILES_MATCHING PATTERN "*.yml")
+endif ()
