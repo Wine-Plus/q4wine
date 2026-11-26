@@ -11,6 +11,7 @@ set(Q4WINE_TESTS
     test_registry
     test_repository
     test_runner
+    test_snapshots
     test_winetool
 )
 

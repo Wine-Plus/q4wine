@@ -16,6 +16,7 @@ add_library(q4wine-backend STATIC
     downloader.cpp
     paths.cpp
     runner.cpp
+    snapshots.cpp
     winetool.cpp
 )
 
