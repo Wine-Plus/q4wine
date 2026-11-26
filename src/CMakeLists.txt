@@ -270,6 +270,8 @@ ENDIF (${WITH_SYSTEM_SINGLEAPP} MATCHES ON )
 INCLUDE_DIRECTORIES( ${Q4WINE_HEADERS_DIR} ${CMAKE_BINARY_DIR} ${PROJECT_BINARY_DIR} )
 
 
+add_subdirectory(backend)
+add_subdirectory(q4wine-ctl)
 add_subdirectory(q4wine-lib)
 add_subdirectory(q4wine-cli)
 add_subdirectory(q4wine-gui)
@@ -279,6 +281,10 @@ add_subdirectory(data)
 add_subdirectory(theme)
 add_subdirectory(icons)
 add_subdirectory(man1)
+
+if (BUILD_TESTING)
+    add_subdirectory(${CMAKE_SOURCE_DIR}/tests ${CMAKE_BINARY_DIR}/tests)
+endif (BUILD_TESTING)
 
 
 IF (${CMAKE_SYSTEM_NAME} MATCHES FreeBSD)

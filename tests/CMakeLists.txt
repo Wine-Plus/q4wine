@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.24)
+
+find_package(Qt6 REQUIRED COMPONENTS Test)
+
+set(Q4WINE_TESTS
+    test_archive
+    test_database
+    test_downloader
+    test_registry
+    test_repository
+    test_runner
+    test_winetool
+)
+
+foreach(t ${Q4WINE_TESTS})
+    add_executable(${t} ${t}.cpp testutil.h)
+    set_target_properties(${t} PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    target_include_directories(${t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(${t} PRIVATE q4wine-backend Qt6::Test)
+    add_test(NAME ${t} COMMAND ${t})
+    # Never touch the real user data or network-dependent defaults.
+    set_tests_properties(${t} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endforeach()
+
+# Talks to a real Wine build (skips without one); creates a temporary prefix.
+set_tests_properties(test_winetool PROPERTIES TIMEOUT 900 LABELS integration)
