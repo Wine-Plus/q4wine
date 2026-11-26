@@ -271,11 +271,11 @@ Report prefix(const WineTarget &target, const Task &task) {
   rep.checks << Check{"Prefix", "Size", L::Info, gib(size), {}};
 
   const QFileInfo c(p + "/dosdevices/c:");
-  rep.checks << Check{"Prefix", "Drive C:", c.exists() ? L::Ok : L::Error,
+  rep.checks << Check{"Prefix", "Drive C", c.exists() ? L::Ok : L::Error,
                       c.exists() ? c.symLinkTarget() : QStringLiteral("missing dosdevices/c:"),
                       c.exists() ? QString() : QStringLiteral("run wineboot -u to repair")};
   const QFileInfo z(p + "/dosdevices/z:");
-  rep.checks << Check{"Prefix", "Drive Z: (host filesystem)", L::Info,
+  rep.checks << Check{"Prefix", "Drive Z (host filesystem)", L::Info,
                       z.exists() ? z.symLinkTarget() : QStringLiteral("not mapped (sandboxed)"), {}};
 
   if (target.runner.isValid() && initialised) {

@@ -8,6 +8,8 @@ add_executable(q4wine-ctl
     ctl.cpp
     cmd_runner.cpp
     cmd_prefix.cpp
+    cmd_prefix_tools.cpp
+    cmd_recipe.cpp
 )
 
 set_target_properties(q4wine-ctl PROPERTIES AUTOMOC OFF CXX_STANDARD 17)

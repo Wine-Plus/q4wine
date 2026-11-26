@@ -33,6 +33,8 @@ int main(int argc, char *argv[]) {
 
   ctl::registerRunnerCommands();
   ctl::registerPrefixCommands();
+  ctl::registerPrefixToolCommands();
+  ctl::registerRecipeCommands();
 
   QStringList argList = app.arguments().mid(1);
   if (argList.size() < 2 || argList.first() == "--help" || argList.first() == "-h") {

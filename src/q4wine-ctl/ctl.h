@@ -58,8 +58,15 @@ struct Command {
 QList<Command> &registry();
 void add(Command c);
 
+//! Create a prefix with wineboot and register it in Q4Wine's database.
+std::optional<q4w::WineTarget> createPrefix(const QString &name, const QString &dir,
+                                            const QString &arch, const QString &runner,
+                                            bool quiet, QString *error);
+
 void registerRunnerCommands();
 void registerPrefixCommands();
+void registerPrefixToolCommands();
+void registerRecipeCommands();
 
 }  // namespace ctl
 
