@@ -181,3 +181,40 @@ Risks / decisions:
   the `versions` model allows (empty `wine_dllpath32`).
 * Snapshots are full compressed archives (simple, robust, restorable with
   plain `tar`). Deduplication can come later if size becomes a problem.
+
+## 6. Status (2026-11-26)
+
+| # | Increment | State | Verified by |
+|---|---|---|---|
+| P0 | Backend skeleton, `q4wine-ctl`, tests | done | unit tests; live components index |
+| P1 | Runners | done | unit + GUI tests; real install of `kron4ek-wine-11.21-staging-amd64`; WineTool integration test run against it |
+| P2 | Dependencies (winetricks provider) | done | unit tests (fake winetricks), real catalog; GUI test |
+| P3 | DXVK / VKD3D-Proton | done | unit tests; real-Wine test checks overrides in the registry and restored DLL bytes |
+| P4 | Snapshots | done | byte-exact round trip incl. symlinks/modes/Unicode; truncated archive leaves prefix untouched |
+| P5 | Recipes | done | validator tests; real 7-Zip recipe install into a fresh prefix (`Q4WINE_TEST_NETWORK=1`) |
+| P6 | Diagnostics | done | log-analysis tests with Wine's real message formats; reports on this host |
+| P7 | Later items | open | — |
+
+Deviations from the plan:
+
+* Prefix tools are one tabbed dialog per prefix (Dependencies, DXVK/VKD3D,
+  Snapshots, Diagnostics) instead of separate dialogs and a prefix-settings
+  page, which keeps the main window unchanged.
+* The existing Setup tab (winetricks in a terminal) is kept as is; the new
+  headless installation lives in the Dependencies tab.
+* Fixed an upstream bug on the way: `make install` failed to find the
+  translation files with Qt 6.8.
+
+Still open (P7 and known gaps):
+
+* Per-prefix environment variables and sync (esync/fsync/ntsync) toggles,
+  prefix templates, optional bwrap sandbox, Bottles dependency manifests as a
+  second provider.
+* `q4wine-helper` still launches programs through the run-string shell
+  template (unchanged on purpose); moving it to argv-based execution while
+  keeping custom templates is a separate, compatibility-sensitive step.
+* Runner changes from the existing prefix settings dialog do not run
+  `wineboot -u` automatically (`q4wine-ctl prefix set-runner` does).
+* New UI strings are not yet in the `.ts` translation files.
+* GUI dialogs are tested offscreen; they have not been exercised in a full
+  interactive Q4Wine session on a desktop yet.

@@ -24,14 +24,50 @@ The general idea came from WineTools, which was initially written by Frank Hendr
 - sudo
 - which
 - cmake >= 3.24
-- qt6 >= 6.2.1 (core, gui, svg, network, xml, widgets)
+- qt6 >= 6.2.1 (core, gui, svg, network, xml, widgets, sql, test)
+- libarchive >= 3.3 (with zstd and xz support)
+- yaml-cpp
 - wine
 - wget
+
+Build dependencies by distribution:
+
+| Distribution | Packages |
+|---|---|
+| Debian 12+ / Ubuntu 22.04+ | `cmake qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools qt6-svg-dev libqt6sql6-sqlite libarchive-dev libyaml-cpp-dev icoutils` |
+| Fedora | `cmake qt6-qtbase-devel qt6-qttools-devel qt6-qtsvg-devel libarchive-devel yaml-cpp-devel icoutils` |
+| Arch Linux | `cmake qt6-base qt6-tools qt6-svg libarchive yaml-cpp icoutils` |
+| openSUSE | `cmake qt6-base-devel qt6-tools-devel qt6-svg-devel libarchive-devel yaml-cpp-devel icoutils` |
 
 ## Optional dependencies
 
 - fuseiso
 - icoutils
+- winetricks, cabextract, unzip, 7z (dependency installation)
+- vulkan-tools, mesa-utils (graphics diagnostics)
+
+## Wine manager features
+
+This fork adds a GUI-free backend (`src/backend`), the `q4wine-ctl` command
+line tool and new dialogs, while keeping all existing Q4Wine functionality.
+See [docs/MODERNIZATION.md](docs/MODERNIZATION.md) for the design.
+
+| Feature | GUI | Command line |
+|---|---|---|
+| Download, verify, install and remove Wine builds (Kron4ek, Soda, Caffe, GE-Proton, ...) from the Bottles components repository; installed builds become Q4Wine Wine versions | Prefixes tab > *Manage Wine runners*, Tools > *Wine runners* | `q4wine-ctl runner available\|install\|remove\|list` |
+| Install winetricks dependencies unattended, with progress and log | Prefixes tab > *Dependencies* | `q4wine-ctl deps list\|install\|installed` |
+| Enable, switch and disable DXVK / VKD3D-Proton per prefix (original DLLs restored) | Prefixes tab > *DXVK / VKD3D* | `q4wine-ctl component ...` |
+| Prefix snapshots (tar.zst), atomic restore | Prefixes tab > *Snapshots* | `q4wine-ctl snapshot ...` |
+| Installation recipes (YAML, see [recipes/README.md](recipes/README.md)) | Prefixes tab > *Install from recipe* | `q4wine-ctl recipe list\|show\|check\|run` |
+| System and prefix health checks, debug runs with WINEDEBUG presets, Wine log analysis (missing DLLs -> winetricks verbs) | Tools > *System diagnostics*, Prefixes tab > *Diagnostics* | `q4wine-ctl doctor system\|prefix\|run\|analyze` |
+
+Data locations: runners and components in `~/.local/share/q4wine/{runners,components}`,
+snapshots in `~/.local/share/q4wine/snapshots`, your own recipes in
+`~/.local/share/q4wine/recipes`, downloads in `~/.cache/q4wine/downloads`.
+
+Run the tests with `ctest` in the build directory. `test_winetool` uses a real
+Wine build when one is installed; set `Q4WINE_TEST_NETWORK=1` to also install
+the 7-Zip recipe end to end.
 
 ## Installation
 
