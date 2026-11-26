@@ -18,6 +18,8 @@
 
 #include "prefixcontrolwidget.h"
 
+#include "q4wine-gui/manager/prefixtoolsdialog.h"
+#include "q4wine-gui/manager/recipesdialog.h"
 #include "q4wine-gui/manager/runnersdialog.h"
 
 PrefixControlWidget::PrefixControlWidget(QWidget *parent) : QWidget(parent) {
@@ -53,6 +55,12 @@ PrefixControlWidget::PrefixControlWidget(QWidget *parent) : QWidget(parent) {
   toolBar->addAction(prefixSetup.get());
   toolBar->addAction(versionsSetup.get());
   toolBar->addAction(runnersSetup.get());
+  toolBar->addSeparator();
+  toolBar->addAction(recipeInstall.get());
+  toolBar->addAction(prefixTools.get());
+  toolBar->addAction(prefixComponents.get());
+  toolBar->addAction(prefixSnapshots.get());
+  toolBar->addAction(prefixDiagnostics.get());
 
   prefixTable.reset(new QTableView(this));
   connect(prefixTable.get(), SIGNAL(customContextMenuRequested(const QPoint &)),
@@ -156,6 +164,37 @@ void PrefixControlWidget::createActions() {
   connect(runnersSetup.get(), SIGNAL(triggered()), this,
           SLOT(runnersSetup_Click()));
 
+  // Prefix tools (q4wine-backend): one dialog, one tab per area.
+  prefixTools.reset(new QAction(CoreLib->loadIcon("run-build-install"),
+                                tr("Dependencies (winetricks)"), this));
+  prefixTools->setStatusTip(tr("Install runtime dependencies into the prefix"));
+  connect(prefixTools.get(), &QAction::triggered, this,
+          [this]() { openPrefixTools(PrefixToolsDialog::Dependencies); });
+  prefixComponents.reset(new QAction(CoreLib->loadIcon("video-display"),
+                                     tr("DXVK / VKD3D"), this));
+  prefixComponents->setStatusTip(
+      tr("Enable or disable DXVK and VKD3D-Proton in the prefix"));
+  connect(prefixComponents.get(), &QAction::triggered, this,
+          [this]() { openPrefixTools(PrefixToolsDialog::Components); });
+  prefixSnapshots.reset(new QAction(CoreLib->loadIcon("document-save-all"),
+                                    tr("Snapshots"), this));
+  prefixSnapshots->setStatusTip(tr("Create and restore prefix snapshots"));
+  connect(prefixSnapshots.get(), &QAction::triggered, this,
+          [this]() { openPrefixTools(PrefixToolsDialog::Snapshots); });
+  prefixDiagnostics.reset(new QAction(CoreLib->loadIcon("tools-report-bug"),
+                                      tr("Diagnostics"), this));
+  prefixDiagnostics->setStatusTip(
+      tr("Check the prefix, debug-run programs and analyse Wine logs"));
+  connect(prefixDiagnostics.get(), &QAction::triggered, this,
+          [this]() { openPrefixTools(PrefixToolsDialog::Diagnostics); });
+  recipeInstall.reset(new QAction(CoreLib->loadIcon("system-software-install"),
+                                  tr("Install from recipe"), this));
+  recipeInstall->setStatusTip(
+      tr("Prepare a prefix and install an application from a recipe"));
+  connect(recipeInstall.get(), SIGNAL(triggered()), this,
+          SLOT(recipeInstall_Click()));
+  setPrefixActionsEnabled(false);
+
   menu.reset(new QMenu(this));
   menu->addAction(prefixAdd.get());
   menu->addSeparator();
@@ -169,6 +208,12 @@ void PrefixControlWidget::createActions() {
   menu->addAction(prefixSetup.get());
   menu->addAction(versionsSetup.get());
   menu->addAction(runnersSetup.get());
+  menu->addSeparator();
+  menu->addAction(recipeInstall.get());
+  menu->addAction(prefixTools.get());
+  menu->addAction(prefixComponents.get());
+  menu->addAction(prefixSnapshots.get());
+  menu->addAction(prefixDiagnostics.get());
 
   return;
 }
@@ -180,12 +225,14 @@ void PrefixControlWidget::customContextMenuRequested(const QPoint &pos) {
     prefixExport->setEnabled(true);
     prefixSettings->setEnabled(true);
     prefixSetup->setEnabled(true);
+    setPrefixActionsEnabled(true);
   } else {
     prefixDelete->setEnabled(false);
     prefixImport->setEnabled(false);
     prefixExport->setEnabled(false);
     prefixSettings->setEnabled(false);
     prefixSetup->setEnabled(false);
+    setPrefixActionsEnabled(false);
   }
 
   menu->exec(QCursor::pos());
@@ -199,6 +246,7 @@ void PrefixControlWidget::itemClicked(const QModelIndex &) {
     prefixExport->setEnabled(true);
     prefixSettings->setEnabled(true);
     prefixSetup->setEnabled(true);
+    setPrefixActionsEnabled(true);
     emit(prefixIndexChanged(
         model->index(prefixTable->currentIndex().row(), 0).data().toString()));
   } else {
@@ -207,6 +255,7 @@ void PrefixControlWidget::itemClicked(const QModelIndex &) {
     prefixExport->setEnabled(false);
     prefixSettings->setEnabled(false);
     prefixSetup->setEnabled(false);
+    setPrefixActionsEnabled(false);
   }
 
   return;
@@ -486,6 +535,40 @@ void PrefixControlWidget::versionsSetup_Click() {
   VersionManager *vers = new VersionManager();
   vers->exec();
   delete (vers);
+}
+
+QString PrefixControlWidget::currentPrefixName() const {
+  if (!prefixTable->currentIndex().isValid()) return QString();
+  return model->index(prefixTable->currentIndex().row(), 0, QModelIndex())
+      .data()
+      .toString();
+}
+
+void PrefixControlWidget::setPrefixActionsEnabled(bool enabled) {
+  prefixTools->setEnabled(enabled);
+  prefixComponents->setEnabled(enabled);
+  prefixSnapshots->setEnabled(enabled);
+  prefixDiagnostics->setEnabled(enabled);
+}
+
+void PrefixControlWidget::openPrefixTools(int page) {
+  const QString name = currentPrefixName();
+  if (name.isEmpty()) return;
+  PrefixToolsDialog dialog(name, PrefixToolsDialog::Page(page), this);
+  if (!dialog.isValid()) {
+    QMessageBox::warning(this, tr("Prefix tools"), dialog.errorString());
+    return;
+  }
+  dialog.exec();
+}
+
+void PrefixControlWidget::recipeInstall_Click() {
+  RecipesDialog dialog(currentPrefixName(), this);
+  dialog.exec();
+  if (dialog.databaseChanged()) {
+    this->updateTableModel();
+    emit(updateDatabaseConnections());
+  }
 }
 
 void PrefixControlWidget::runnersSetup_Click() {

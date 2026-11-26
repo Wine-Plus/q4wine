@@ -18,6 +18,10 @@
 
 #include "mainwindow.h"
 
+#include "q4wine-gui/manager/recipesdialog.h"
+#include "q4wine-gui/manager/runnersdialog.h"
+#include "q4wine-gui/manager/systemreportdialog.h"
+
 MainWindow::MainWindow(const int startState, const QString &run_binary,
                        QWidget *parent, const Qt::WindowFlags f)
     : QMainWindow(parent, f) {
@@ -233,6 +237,28 @@ MainWindow::MainWindow(const int startState, const QString &run_binary,
   connect(mainOptions, SIGNAL(triggered()), this, SLOT(mainOptions_Click()));
   connect(mainInstall, SIGNAL(triggered()), this, SLOT(mainInstall_Click()));
   connect(mainExit, SIGNAL(triggered()), this, SLOT(mainExit_Click()));
+
+  // New manager tools (q4wine-backend).
+  menuTools->addSeparator();
+  menuTools->addAction(CoreLib->loadIcon("download"), tr("Wine runners..."),
+                       this, [this]() {
+                         RunnersDialog dialog(this);
+                         dialog.exec();
+                         if (dialog.versionsChanged())
+                           emit(updateDatabaseConnections());
+                       });
+  menuTools->addAction(CoreLib->loadIcon("system-software-install"),
+                       tr("Install from recipe..."), this, [this]() {
+                         RecipesDialog dialog(QString(), this);
+                         dialog.exec();
+                         if (dialog.databaseChanged())
+                           emit(updateDatabaseConnections());
+                       });
+  menuTools->addAction(CoreLib->loadIcon("tools-report-bug"),
+                       tr("System diagnostics..."), this, [this]() {
+                         SystemReportDialog dialog(this);
+                         dialog.exec();
+                       });
   menuHelpThisTab->setIcon(CoreLib->loadIcon("help-contextual"));
   connect(menuHelpThisTab, SIGNAL(triggered()), this,
           SLOT(mainHelpThisTab_Click()));

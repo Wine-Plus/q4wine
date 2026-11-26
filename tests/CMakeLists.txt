@@ -32,7 +32,7 @@ set_tests_properties(test_winetool PROPERTIES TIMEOUT 900 LABELS integration)
 target_compile_definitions(test_winetool PRIVATE Q4WINE_TEST_RECIPES="${CMAKE_SOURCE_DIR}/recipes")
 
 # Widget tests for the new manager dialogs (offscreen platform).
-foreach(t test_gui_runners)
+foreach(t test_gui_runners test_gui_tools)
     add_executable(${t} ${t}.cpp testutil.h)
     set_target_properties(${t} PROPERTIES AUTOMOC ON CXX_STANDARD 17)
     target_include_directories(${t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

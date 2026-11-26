@@ -85,6 +85,14 @@ class PrefixControlWidget : public QWidget {
   std::unique_ptr<QAction> prefixSetup;
   std::unique_ptr<QAction> versionsSetup;
   std::unique_ptr<QAction> runnersSetup;
+  std::unique_ptr<QAction> prefixTools;
+  std::unique_ptr<QAction> prefixComponents;
+  std::unique_ptr<QAction> prefixSnapshots;
+  std::unique_ptr<QAction> prefixDiagnostics;
+  std::unique_ptr<QAction> recipeInstall;
+  QString currentPrefixName() const;
+  void openPrefixTools(int page);
+  void setPrefixActionsEnabled(bool enabled);
 
   void updateTableModel(void);
 
@@ -108,6 +116,7 @@ class PrefixControlWidget : public QWidget {
   void prefixSetup_Click(void);
   void versionsSetup_Click(void);
   void runnersSetup_Click(void);
+  void recipeInstall_Click(void);
 
  signals:
   void updateDatabaseConnections();

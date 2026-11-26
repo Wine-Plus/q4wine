@@ -10,6 +10,9 @@ add_library(q4wine-manager-ui STATIC
     backgroundtask.cpp
     taskpanel.cpp
     runnersdialog.cpp
+    prefixtoolsdialog.cpp
+    recipesdialog.cpp
+    systemreportdialog.cpp
 )
 
 set_target_properties(q4wine-manager-ui PROPERTIES

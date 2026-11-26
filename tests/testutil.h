@@ -42,7 +42,11 @@ constexpr QFileDevice::Permissions kExec =
 inline void makeFakeWineTree(const QString &root, const QString &version = "wine-9.99 (Fake)") {
   writeFile(root + "/bin/wine",
             "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo '" + version.toUtf8() +
-                "'; exit 0; fi\nprintf 'fake wine %s\\n' \"$*\"\n",
+                "'; exit 0; fi\n"
+                "if [ \"$1\" = \"wineboot\" ]; then mkdir -p \"$WINEPREFIX/drive_c/windows/system32\" "
+                "\"$WINEPREFIX/dosdevices\" && ln -sfn ../drive_c \"$WINEPREFIX/dosdevices/c:\" && "
+                "printf 'WINE REGISTRY Version 2\\n#arch=win64\\n' > \"$WINEPREFIX/system.reg\"; fi\n"
+                "printf 'fake wine %s\\n' \"$*\"\n",
             kExec);
   writeFile(root + "/bin/wineserver", "#!/bin/sh\nexit 0\n", kExec);
   writeFile(root + "/lib/wine/x86_64-windows/kernel32.dll", "MZ64");
@@ -101,6 +105,24 @@ inline bool createQ4WineDatabase() {
   }
   QSqlDatabase::removeDatabase("q4wine-test-setup");
   return ok;
+}
+
+//! Fake winetricks at Q4Wine's own location (Paths::configRoot()/winetricks):
+//! a tiny catalog for list-all, and verbs appended to winetricks.log.
+inline void makeFakeWinetricks() {
+  writeFile(q4w::Paths::configRoot() + "/winetricks",
+            "#!/bin/sh\n"
+            "if [ \"$1\" = list-all ]; then\n"
+            "  echo '===== dlls ====='\n"
+            "  echo 'vcrun2022                Visual C++ 2015-2022 libraries (Microsoft, 2022) [downloadable]'\n"
+            "  echo 'dotnet48                 MS .NET 4.8 (Microsoft, 2019) [downloadable]'\n"
+            "  echo '===== fonts ====='\n"
+            "  echo 'corefonts                MS Arial, Courier, Times fonts (Microsoft, 2008) [cached]'\n"
+            "  exit 0\n"
+            "fi\n"
+            "for v in \"$@\"; do case \"$v\" in -*) ;; *) echo \"$v\" >> \"$WINEPREFIX/winetricks.log\"; "
+            "echo \"Executing w_do_call $v\";; esac; done\n",
+            kExec);
 }
 
 //! Point all backend paths into a temporary directory.
