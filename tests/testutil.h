@@ -42,7 +42,7 @@ constexpr QFileDevice::Permissions kExec =
 inline void makeFakeWineTree(const QString &root, const QString &version = "wine-9.99 (Fake)") {
   writeFile(root + "/bin/wine",
             "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo '" + version.toUtf8() +
-                "'; exit 0; fi\necho \"fake wine $*\"\n",
+                "'; exit 0; fi\nprintf 'fake wine %s\\n' \"$*\"\n",
             kExec);
   writeFile(root + "/bin/wineserver", "#!/bin/sh\nexit 0\n", kExec);
   writeFile(root + "/lib/wine/x86_64-windows/kernel32.dll", "MZ64");
