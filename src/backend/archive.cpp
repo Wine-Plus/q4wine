@@ -186,6 +186,7 @@ Result create(const QString &srcDir, const QString &archivePath,
   if (filter != ARCHIVE_OK)
     return Result::failure(QStringLiteral("Compression not supported: %1").arg(err(out.get())));
 
+  QDir().mkpath(QFileInfo(archivePath).absolutePath());
   const QString tmp = archivePath + ".part";
   const QByteArray tmpName = QFile::encodeName(tmp);
   if (archive_write_open_filename(out.get(), tmpName.constData()) != ARCHIVE_OK)

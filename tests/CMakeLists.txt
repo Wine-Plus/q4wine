@@ -5,6 +5,8 @@ find_package(Qt6 REQUIRED COMPONENTS Test)
 set(Q4WINE_TESTS
     test_archive
     test_database
+    test_dependencies
+    test_dllcomponents
     test_downloader
     test_registry
     test_repository

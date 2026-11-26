@@ -3,6 +3,7 @@
 
 #include <thread>
 
+#include "backend/dllcomponents.h"
 #include "backend/runner.h"
 #include "backend/winetool.h"
 #include "testutil.h"
@@ -62,6 +63,27 @@ class TestWineTool : public QObject {
                  target, "HKLM\\Software\\Microsoft\\Windows NT\\CurrentVersion", "ProductName"),
              QString("Microsoft Windows 7"));
     QVERIFY(q4w::WineTool::setWindowsVersion(target, "win10").ok());
+  }
+
+  void dllComponentOverridesInRealPrefix() {
+    q4w::DllComponentManager m(sandbox.path("components"));
+    const QString v = m.versionsDir("dxvk") + "/dxvk-fake";
+    for (const char *sub : {"x64", "x32"}) writeFile(v + "/" + sub + "/d3d11.dll", "MZ-fake");
+    const QString sys = target.prefixPath + "/drive_c/windows/system32/d3d11.dll";
+    const QByteArray original = readFile(sys);
+    QVERIFY(!original.isEmpty());
+
+    q4w::Result r = m.enable(target, "dxvk", "dxvk-fake");
+    QVERIFY2(r.ok, qPrintable(r.error));
+    const QString key = "HKEY_CURRENT_USER\\Software\\Wine\\DllOverrides";
+    QCOMPARE(q4w::WineTool::queryRegistry(target, key, "d3d11"), QString("native"));
+    QCOMPARE(q4w::WineTool::queryRegistry(target, key, "dxgi"), QString("native"));
+    QCOMPARE(readFile(sys), QByteArray("MZ-fake"));
+
+    r = m.disable(target, "dxvk");
+    QVERIFY2(r.ok, qPrintable(r.error));
+    QVERIFY(q4w::WineTool::queryRegistry(target, key, "d3d11").isEmpty());
+    QCOMPARE(readFile(sys), original);
   }
 
   void cancellationStopsProcess() {
