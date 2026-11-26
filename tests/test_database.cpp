@@ -7,39 +7,14 @@
 
 using namespace testutil;
 
-// Schema exactly as created and migrated by src/core/database/db.cpp.
-static const char *kSchema[] = {
-    "CREATE TABLE prefix (wine_dllpath TEXT, wine_loader TEXT, wine_server TEXT, wine_exec TEXT, "
-    "cdrom_mount TEXT, id INTEGER PRIMARY KEY, name TEXT, path TEXT, version TEXT, arch TEXT, "
-    "mountpoint_windrive TEXT, run_string TEXT, version_id INTEGER)",
-    "CREATE TABLE dir (id INTEGER PRIMARY KEY, name TEXT, prefix_id NUMERIC)",
-    "CREATE TABLE icon (wrkdir TEXT, override TEXT, winedebug TEXT, useconsole NUMERIC, display TEXT, "
-    "cmdargs TEXT, exec TEXT, icon_path TEXT, desc TEXT, desktop TEXT, nice TEXT, dir_id NUMERIC, "
-    "id INTEGER PRIMARY KEY, name TEXT, prefix_id NUMERIC, lang TEXT, prerun TEXT, postrun TEXT)",
-    "CREATE TABLE versions (wine_dllpath32 TEXT, wine_dllpath64 TEXT, wine_loader TEXT, "
-    "wine_server TEXT, wine_exec TEXT, id INTEGER PRIMARY KEY, name TEXT)",
-    "INSERT INTO versions(name, wine_exec, wine_server, wine_loader) VALUES('Default', "
-    "'/usr/bin/wine', '/usr/bin/wineserver', '/usr/bin/wine')",
-    "INSERT INTO prefix(name, path, version_id) VALUES('Default', NULL, 1)",
-};
-
 class TestDatabase : public QObject {
   Q_OBJECT
   Sandbox sandbox;
 
  private slots:
   void initTestCase() {
-    QDir().mkpath(QFileInfo(q4w::Paths::databaseFile()).absolutePath());
+    QVERIFY(createQ4WineDatabase());
     QVERIFY(q4w::Paths::databaseFile().startsWith(sandbox.path()));
-    {
-      QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "setup");
-      db.setDatabaseName(q4w::Paths::databaseFile());
-      QVERIFY(db.open());
-      QSqlQuery q(db);
-      for (const char *sql : kSchema) QVERIFY2(q.exec(sql), sql);
-      db.close();
-    }
-    QSqlDatabase::removeDatabase("setup");
     const q4w::Result r = q4w::Database::ensureOpen();
     QVERIFY2(r.ok, qPrintable(r.error));
   }

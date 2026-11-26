@@ -12,25 +12,8 @@ class TestRunner : public QObject {
   Q_OBJECT
   Sandbox sandbox;
 
-  //! Local components repo with one runner whose archive root is renamed by Post.
-  QUrl makeRepo(const QString &name, bool corruptChecksum = false) {
-    const QString repo = sandbox.path("repo-" + name);
-    const QString build = sandbox.path("build-" + name + "/wine-src-1.0");
-    makeFakeWineTree(build);
-    const QString archive = repo + "/files/" + name + ".tar.gz";
-    QDir().mkpath(repo + "/files");
-    // Archive with "wine-src-1.0/" as root folder, like upstream tarballs.
-    q4w::Archive::create(QFileInfo(build).absolutePath(), archive);
-    QString md5 = q4w::Downloader::fileHash(archive, QCryptographicHash::Md5);
-    if (corruptChecksum) md5 = QString(32, '0');
-    writeFile(repo + "/index.yml",
-              (name + ":\n  Category: runners\n  Sub-category: wine\n  Channel: stable\n").toUtf8());
-    writeFile(repo + "/runners/wine/" + name + ".yml",
-              ("Name: " + name + "\nFile:\n- file_name: " + name + ".tar.gz\n  url: " +
-               QUrl::fromLocalFile(archive).toString() + "\n  file_checksum: " + md5 +
-               "\nPost:\n- action: rename\n  source: wine-src-1.0\n  dest: " + name + "\n")
-                  .toUtf8());
-    return QUrl::fromLocalFile(repo + "/");
+  QUrl makeRepo(const QString &name, bool corrupt = false) {
+    return makeRunnerRepo(sandbox.path(), name, corrupt);
   }
 
  private slots:

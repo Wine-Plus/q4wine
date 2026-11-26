@@ -24,3 +24,13 @@ endforeach()
 
 # Talks to a real Wine build (skips without one); creates a temporary prefix.
 set_tests_properties(test_winetool PROPERTIES TIMEOUT 900 LABELS integration)
+
+# Widget tests for the new manager dialogs (offscreen platform).
+foreach(t test_gui_runners)
+    add_executable(${t} ${t}.cpp testutil.h)
+    set_target_properties(${t} PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    target_include_directories(${t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(${t} PRIVATE q4wine-manager-ui Qt6::Test Qt6::Widgets)
+    add_test(NAME ${t} COMMAND ${t})
+    set_tests_properties(${t} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" LABELS gui)
+endforeach()

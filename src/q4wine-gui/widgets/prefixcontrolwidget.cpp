@@ -18,6 +18,8 @@
 
 #include "prefixcontrolwidget.h"
 
+#include "q4wine-gui/manager/runnersdialog.h"
+
 PrefixControlWidget::PrefixControlWidget(QWidget *parent) : QWidget(parent) {
   // Loading libq4wine-core.so
 #ifdef RELEASE
@@ -50,6 +52,7 @@ PrefixControlWidget::PrefixControlWidget(QWidget *parent) : QWidget(parent) {
   toolBar->addSeparator();
   toolBar->addAction(prefixSetup.get());
   toolBar->addAction(versionsSetup.get());
+  toolBar->addAction(runnersSetup.get());
 
   prefixTable.reset(new QTableView(this));
   connect(prefixTable.get(), SIGNAL(customContextMenuRequested(const QPoint &)),
@@ -146,6 +149,13 @@ void PrefixControlWidget::createActions() {
           SLOT(versionsSetup_Click()));
   versionsSetup->setEnabled(true);
 
+  runnersSetup.reset(new QAction(CoreLib->loadIcon("download"),
+                                 tr("Manage Wine runners"), this));
+  runnersSetup->setStatusTip(
+      tr("Download, install and remove Wine builds (runners)"));
+  connect(runnersSetup.get(), SIGNAL(triggered()), this,
+          SLOT(runnersSetup_Click()));
+
   menu.reset(new QMenu(this));
   menu->addAction(prefixAdd.get());
   menu->addSeparator();
@@ -158,6 +168,7 @@ void PrefixControlWidget::createActions() {
   menu->addSeparator();
   menu->addAction(prefixSetup.get());
   menu->addAction(versionsSetup.get());
+  menu->addAction(runnersSetup.get());
 
   return;
 }
@@ -475,4 +486,10 @@ void PrefixControlWidget::versionsSetup_Click() {
   VersionManager *vers = new VersionManager();
   vers->exec();
   delete (vers);
+}
+
+void PrefixControlWidget::runnersSetup_Click() {
+  RunnersDialog dialog(this);
+  dialog.exec();
+  if (dialog.versionsChanged()) emit(updateDatabaseConnections());
 }

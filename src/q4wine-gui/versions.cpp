@@ -18,6 +18,8 @@
 
 #include "versions.h"
 
+#include "q4wine-gui/manager/runnersdialog.h"
+
 VersionManager::VersionManager(QWidget *parent, Qt::WindowFlags f)
     : QDialog(parent, f) {
   // Loading libq4wine-core.so
@@ -72,6 +74,8 @@ VersionManager::VersionManager(QWidget *parent, Qt::WindowFlags f)
   tbSettings->addSeparator();
   tbSettings->addAction(addVersion.get());
   tbSettings->addAction(delVersion.get());
+  tbSettings->addSeparator();
+  tbSettings->addAction(downloadRunners.get());
 
   std::unique_ptr<QVBoxLayout> s_layout(new QVBoxLayout(wSettings));
   s_layout->setSpacing(0);
@@ -263,6 +267,20 @@ void VersionManager::addVersion_Click() {
   }
 }
 
+void VersionManager::downloadRunners_Click() {
+  if (askSaveChangeds()) {
+    currentVersionChanged_ = false;
+  } else {
+    return;
+  }
+  RunnersDialog dialog(this);
+  dialog.exec();
+  if (dialog.versionsChanged()) {
+    getVersions();
+    setVersionFocus(currentVersion->name_);
+  }
+}
+
 void VersionManager::delVersion_Click() {
   if (askSaveChangeds()) {
     currentVersionChanged_ = false;
@@ -361,6 +379,12 @@ void VersionManager::createActions() {
   searchClear.reset(new QAction(CoreLib->loadIcon("edit-clear"),
                                 tr("Clear search field"), this));
   searchClear->setStatusTip(tr("Clear search field"));
+  downloadRunners.reset(new QAction(CoreLib->loadIcon("download"),
+                                    tr("Download Wine runners..."), this));
+  downloadRunners->setStatusTip(
+      tr("Install Wine builds from the components repository"));
+  connect(downloadRunners.get(), SIGNAL(triggered()), this,
+          SLOT(downloadRunners_Click()));
   connect(searchClear.get(), SIGNAL(triggered()), this,
           SLOT(searchClear_Click()));
 }

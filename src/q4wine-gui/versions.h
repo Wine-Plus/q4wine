@@ -58,6 +58,7 @@ class VersionManager : public QDialog, public Ui::VersionManager {
   void searchClear_Click();
 
   void addVersion_Click();
+  void downloadRunners_Click();
   void delVersion_Click();
   void saveVersion_Click();
 
@@ -88,6 +89,7 @@ class VersionManager : public QDialog, public Ui::VersionManager {
   std::unique_ptr<QAction> saveVersion;
   std::unique_ptr<QLineEdit> searchField;
   std::unique_ptr<QAction> searchClear;
+  std::unique_ptr<QAction> downloadRunners;
 
  protected:
   bool eventFilter(QObject *obj, QEvent *ev);

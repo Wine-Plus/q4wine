@@ -209,6 +209,8 @@ add_custom_target (
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 )
 
+add_subdirectory(manager)
+
 QT6_ADD_RESOURCES( RCC_SRCS ${Q4WINE_RESOURCE_SOURCES} )
 
 SET ( CMAKE_AUTOUIC_SEARCH_PATHS
@@ -223,7 +225,7 @@ IF (${CMAKE_SYSTEM_NAME} MATCHES FreeBSD)
     SET(BSD_LIBS -lkvm)
 ENDIF(${CMAKE_SYSTEM_NAME} MATCHES FreeBSD)
 
-target_link_libraries(q4wine PRIVATE q4wine-core Qt6::Core Qt6::DBus Qt6::Network Qt6::Sql Qt6::Widgets Qt6::Xml SingleApplication::SingleApplication ${BSD_LIBS})
+target_link_libraries(q4wine PRIVATE q4wine-manager-ui q4wine-backend q4wine-core Qt6::Core Qt6::DBus Qt6::Network Qt6::Sql Qt6::Widgets Qt6::Xml SingleApplication::SingleApplication ${BSD_LIBS})
 
 IF( RELEASE )
     #install(TARGETS q4wine RUNTIME DESTINATION ${APPS_ENTRY_PATH} BUNDLE DESTINATION ${CMAKE_INSTALL_PREFIX})
