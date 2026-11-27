@@ -103,11 +103,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           f="${{ steps.build.outputs.file }}"
+          version="${GITHUB_REF_NAME#plus-}"
           (cd "$(dirname "$f")" && sha256sum "$(basename "$f")" > "$f.sha256")
+          # Release notes: this version's section of Changelog.md plus how to use the tarball.
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            awk -v v="## Q4Wine-Plus $version" '$0 == v {on=1; next} on && /^## / {exit} on' Changelog.md
+            echo
+            echo "## Download"
+            echo
+            echo "\`$(basename "$f")\`: portable build for x86_64 Linux with glibc ${{ steps.build.outputs.floor }} or newer"
+            echo "(Ubuntu 22.04, Debian 12 and newer). Unpack it and run \`./q4wine\`; \`./install.sh\` adds a"
+            echo "menu entry and the commands (no root needed). See \`README.txt\` inside."
+          } > "$notes"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$f" "$f.sha256" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Q4Wine-Plus $version" --notes-file "$notes"
           else
             gh release create "$GITHUB_REF_NAME" "$f" "$f.sha256" \
-              --title "Q4Wine ${GITHUB_REF_NAME#plus-} (portable)" \
-              --notes "Portable build for x86_64 Linux (glibc ${{ steps.build.outputs.floor }} or newer). Unpack and run ./q4wine, or ./install.sh for a menu entry. See README.txt inside."
+              --title "Q4Wine-Plus $version" --notes-file "$notes"
           fi

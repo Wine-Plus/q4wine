@@ -32,7 +32,9 @@ ARCH=$(uname -m)
 # Counted from the upstream release tag when the clone has it, otherwise
 # from the commit that set APP_VERSION.
 base=$(sed -n 's/^SET(APP_VERSION "\(.*\)")/\1/p' "$SRC/src/CMakeLists.txt")
-if tag=$(git -C "$SRC" describe --tags --abbrev=0 --match "v$base" 2>/dev/null); then
+if [ "$(git -C "$SRC" describe --tags --exact-match --match "plus-$base" 2>/dev/null)" = "plus-$base" ]; then
+  version=$base        # a release build: plain version
+elif tag=$(git -C "$SRC" describe --tags --abbrev=0 --match "v$base" 2>/dev/null); then
   version=$(git -C "$SRC" describe --tags --match "$tag" | sed 's/^v//')
 else
   since=$(git -C "$SRC" log -1 --format=%H -S"SET(APP_VERSION \"$base\")" -- src/CMakeLists.txt 2>/dev/null)
