@@ -45,7 +45,7 @@ compiler and the zlib, xz, zstd and bzip2 development packages.
 The tarball needs the glibc of the machine it was **built** on (copying newer
 libraries in can only raise that, never lower it). GitHub CI builds on Ubuntu
 22.04 and fails if the result needs more than glibc 2.36 (Debian 12), so
-releases run on Debian 12, Ubuntu 22.04, Fedora 36, openSUSE Leap 15.5 and
+releases run on Debian 12, Ubuntu 22.04, Fedora 36, openSUSE Tumbleweed and
 newer. A local build on a newer distribution only runs on that or newer —
 fine for testing.
 

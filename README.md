@@ -1,12 +1,10 @@
 # Q4Wine-Plus
 
-Q4Wine-Plus is an extended version of [Q4Wine](https://github.com/brezerk/q4wine)
-1.4.2, the Qt GUI for Wine that helps manage Wine prefixes and installed
-applications. It keeps Q4Wine's compact, power-user interface and adds Wine
-runner management, winetricks dependencies, DXVK/VKD3D-Proton, prefix
-snapshots, installation recipes, diagnostics and the `q4wine-ctl` command line
-tool (see [Wine manager features](#wine-manager-features) and the
-[changelog](Changelog.md)). Existing Q4Wine settings and prefixes keep working.
+Q4Wine-Plus is a Qt GUI and command line tool for managing Wine prefixes,
+Wine builds and the Windows programs you run with them. It is an extended
+version of [Q4Wine](https://github.com/brezerk/q4wine) 1.4.2 and keeps its
+compact, power-user interface; existing Q4Wine settings and prefixes keep
+working.
 
 It works with any Wine, and pairs well with [Wine-Plus](https://github.com/Wine-Plus/wine),
 a Wine build with fixes for applications that don't run on upstream Wine.
@@ -14,205 +12,128 @@ a Wine build with fixes for applications that don't run on upstream Wine.
 Q4Wine-Plus is developed with the help of an AI coding assistant (Claude, by
 Anthropic). It is not affiliated with the original Q4Wine project or with WineHQ.
 
-### Download
-
-- **Portable build** (x86_64, glibc 2.35+: Ubuntu 22.04, Debian 12 and newer):
-  download `q4wine-plus-<version>-linux-x86_64.tar.gz` from
-  [Releases](https://github.com/Wine-Plus/q4wine/releases), unpack it anywhere
-  and run `./q4wine`. `./install.sh` adds a menu entry and the commands to
-  `~/.local/bin` (no root needed); see `README.txt` inside.
-- **From source**: see [Installation](#installation) below.
-- **Wine-Plus runners** in Q4Wine-Plus:
-  `q4wine-ctl repo add https://raw.githubusercontent.com/Wine-Plus/wine/repo/`,
-  then install one under *Prefixes > Manage Wine runners*.
-
-Bugs and ideas: [issues](https://github.com/Wine-Plus/q4wine/issues).
-
----
-
-*The rest of this file is Q4Wine's documentation, extended where Q4Wine-Plus
-differs.*
-
-# Qt GUI for Wine
-
-Q4Wine is a Qt GUI for Wine that helps manage Wine prefixes and installed applications.
-
 [![Stand With Ukraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/banner-direct.svg)](https://stand-with-ukraine.pp.ua)
 
-## Notice
+## Features
 
-This software is published under the terms of the [GNU GPL V3](./COPYING) and comes with absolutely no warranty. You will NOT get any support or help for WineTools,
-Wine, software installations, Linux, Microsoft Windows, and so forth from the author.
-
-If you need help with Wine, send a message to the mailing lists at: http://www.winehq.org/site/forums.
-
-If you want support, buy the commercial versions of Wine: CodeWeavers CrossOver Office
-http://www.codeweavers.com for Desktop Applications.
-
-Q4Wine was initially written by Oleksii S. Malakhov (also known as John Brezerk).
-
-The general idea came from WineTools, which was initially written by Frank Hendriksen.
-
-## Dependencies
-
-- sqlite
-- sudo
-- which
-- cmake >= 3.24
-- qt6 >= 6.2.1 (core, gui, svg, network, xml, widgets, sql, test)
-- libarchive >= 3.3 (with zstd and xz support)
-- yaml-cpp
-- wine
-- wget
-
-Build dependencies by distribution:
-
-| Distribution | Packages |
-|---|---|
-| Debian 12+ / Ubuntu 22.04+ | `cmake qt6-base-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools qt6-svg-dev libqt6sql6-sqlite libarchive-dev libyaml-cpp-dev icoutils` |
-| Fedora | `cmake qt6-qtbase-devel qt6-qttools-devel qt6-qtsvg-devel libarchive-devel yaml-cpp-devel icoutils` |
-| Arch Linux | `cmake qt6-base qt6-tools qt6-svg libarchive yaml-cpp icoutils` |
-| openSUSE | `cmake qt6-base-devel qt6-tools-devel qt6-svg-devel libarchive-devel yaml-cpp-devel icoutils` |
-
-## Optional dependencies
-
-- fuseiso
-- icoutils
-- winetricks, cabextract, unzip, 7z (dependency installation)
-- vulkan-tools, mesa-utils (graphics diagnostics)
-
-## Wine manager features
-
-Q4Wine-Plus adds a GUI-free backend (`src/backend`), the `q4wine-ctl` command
-line tool and new dialogs, while keeping all existing Q4Wine functionality.
-See [docs/MODERNIZATION.md](docs/MODERNIZATION.md) for the design.
+Everything Q4Wine does — prefixes, program launchers organised in folders,
+running programs with per-launcher settings, the process list, Wine
+versions, prefix and drive settings, ISO mounting, icon extraction — plus:
 
 | Feature | GUI | Command line |
 |---|---|---|
-| Download, verify, install and remove Wine builds (Kron4ek, Soda, Caffe, GE-Proton, ...) from the Bottles components repository; installed builds become Q4Wine Wine versions | Prefixes tab > *Manage Wine runners*, Tools > *Wine runners* | `q4wine-ctl runner available\|install\|remove\|list` |
-| Extra runner repositories in the Bottles format, e.g. your own Wine builds published from GitHub; listed next to the Bottles builds | Runners dialog (own group per repository) | `q4wine-ctl repo add\|remove\|list` |
-| Install winetricks dependencies unattended, with progress and log | Prefixes tab > *Dependencies* | `q4wine-ctl deps list\|install\|installed` |
-| Enable, switch and disable DXVK / VKD3D-Proton per prefix (original DLLs restored) | Prefixes tab > *DXVK / VKD3D* | `q4wine-ctl component ...` |
-| Prefix snapshots (tar.zst), atomic restore | Prefixes tab > *Snapshots* | `q4wine-ctl snapshot ...` |
-| Installation recipes (YAML, see [recipes/README.md](recipes/README.md)) | Prefixes tab > *Install from recipe* | `q4wine-ctl recipe list\|show\|check\|run` |
-| System and prefix health checks, debug runs with WINEDEBUG presets, Wine log analysis (missing DLLs -> winetricks verbs) | Tools > *System diagnostics*, Prefixes tab > *Diagnostics* | `q4wine-ctl doctor system\|prefix\|run\|analyze` |
+| Download, verify and install Wine builds (Kron4ek, Soda, Caffe, GE-Proton, ...) from the Bottles components repository; installed builds become Wine versions you can pick per prefix | *Prefixes > Manage Wine runners* | `q4wine-ctl runner` |
+| Your own runner repositories next to the Bottles one (e.g. Wine-Plus) | Runners dialog | `q4wine-ctl repo` |
+| Unattended winetricks installs with progress, log and an optional snapshot first | *Prefixes > Dependencies* | `q4wine-ctl deps` |
+| DXVK and VKD3D-Proton per prefix; disabling restores the original DLLs | *Prefixes > DXVK / VKD3D* | `q4wine-ctl component` |
+| Prefix snapshots (tar.zst) with atomic restore | *Prefixes > Snapshots* | `q4wine-ctl snapshot` |
+| Installation recipes in YAML: prepare a prefix, install a program, add its launchers ([format](recipes/README.md)) | *Prefixes > Install from recipe* | `q4wine-ctl recipe` |
+| System and prefix health checks, debug runs with WINEDEBUG presets, log analysis that maps missing DLLs to winetricks verbs | *Tools > System diagnostics*, *Prefixes > Diagnostics* | `q4wine-ctl doctor` |
+| Create prefixes, switch their runner, set the Windows version, add launchers | — | `q4wine-ctl prefix` |
 
-Data locations: runners and components in `~/.local/share/q4wine/{runners,components}`,
-snapshots in `~/.local/share/q4wine/snapshots`, your own recipes in
-`~/.local/share/q4wine/recipes`, downloads in `~/.cache/q4wine/downloads`.
+`q4wine-ctl --help` lists all commands. See the [changelog](Changelog.md) for
+what changed in each version.
 
-Run the tests with `ctest` in the build directory. `test_winetool` uses a real
-Wine build when one is installed; set `Q4WINE_TEST_NETWORK=1` to also install
-the 7-Zip recipe end to end.
+## Download
 
-## Installation
+**Portable build** — for x86_64 Linux with glibc 2.35 or newer (Ubuntu 22.04,
+Debian 12, Fedora 36, openSUSE Tumbleweed and newer):
 
-1. `$ tar -xvzf q4wine-x.xxx-rx.tar.gz`
-2. `$ cd q4wine`
-3. `$ mkdir build`
-4. `$ cd build`
-5. `$ cmake -DCMAKE_INSTALL_PREFIX=/usr ..`
+1. Download `q4wine-plus-<version>-linux-x86_64.tar.gz` from
+   [Releases](https://github.com/Wine-Plus/q4wine/releases).
+2. Unpack it anywhere and run `./q4wine`.
+3. Optionally run `./install.sh` to add a menu entry and the `q4wine`,
+   `q4wine-ctl` commands to `~/.local/bin` (no root needed;
+   `sudo ./install.sh --system` for all users, `--uninstall` to remove).
 
-## Build options:
+Qt and all other libraries are included. Wine is not: use your
+distribution's Wine, or install a runner in Q4Wine-Plus. For Wine-Plus:
 
-By default, q4wine will install all files into these directories:
-
-```
-    CMAKE_INSTALL_PREFIX      : /usr/local
-    DESKTOP_ENTRY_PATH        : /usr/local/share/applications
-    PIXMAPS_ENTRY_PATH        : /usr/local/share/pixmaps
-    MANPAGE_ENTRY_PATH        : /usr/local/share/man
-    LIBS_ENTRY_PATH           : /usr/local/lib/q4wine   (for x86    systems)
-    LIBS_ENTRY_PATH           : /usr/local/lib64/q4wine (for x86_64 systems)
-
-    By default, q4wine will build and install all translations:
-
-    LINGUAS                   : "af;cs;de;en;es;fa;fr;he;it;ja;pl;pt_BR;ru;uk;zh_TW"
-
-    Optional build flags:     : Default | Possible
-
-
-    DEBUG                     : OFF | ON
-    RELEASE                   : ON  | OFF
-    WITH_SYSTEM_SINGLEAPP     : ON  | OFF
-    WITH_ICOUTILS             : ON  | OFF
-    WITH_WINEAPPDB            : OFF | ON
-    USE_BZIP2                 : OFF | ON
-    USE_GZIP                  : OFF | ON
-    WITH_DBUS                 : ON  | OFF
-
-    DEBUG                     : If ON, then q4wine will send debug messages to STDOUT.
-                             : Use it for development or bug reportint purposes;
-    RELEASE                   : If OFF, then force q4wine to use APP_BUILD as CMAKE_INSTALL_PREFIX.
-                             : Use it for development purposes;
-    WITH_ICOUTILS             : If ON, then build q4wine with icoutils support;
-    WITH_SYSTEM_SINGLEAPP     : If ON, then use system SingleApplication library instead building one;
-    WITH_WINEAPPDB            : If ON, then build q4wine with Wine AppDB browser support (OBSOLETE);
-    USE_BZIP2                 : Use bzip2 to compress man pages;
-    USE_GZIP                  : Use gzip to compress man pages;
-    WITH_DBUS                 : If ON, then build q4wine with QtDBus notification support;
+```sh
+q4wine-ctl repo add https://raw.githubusercontent.com/Wine-Plus/wine/repo/
+q4wine-ctl runner install wine-plus-11.22-amd64
 ```
 
-6. `$ make`
-7. `$ make install`
-8. `$ q4wine`
-9. Enjoy :)
+Optional tools Q4Wine-Plus uses when installed: `winetricks` (and
+`cabextract`, `unzip`) for dependencies, `icoutils` for program icons,
+`fuseiso` for mounting ISO images, `vulkan-tools` and `mesa-utils` for the
+graphics diagnostics.
 
-## Post-install
+## Building from source
 
-> **NOTE**: 
-These instructions may be outdated, so please see the latest version of this howto here: https://q4wine.brezblock.org.ua/documentation/en_us/02-post-installation.html
+Needs CMake 3.24 or newer, a C++17 compiler, Qt 6 (Core, Gui, Widgets,
+Network, Sql with the SQLite driver, Svg, Xml, DBus, LinguistTools),
+libarchive 3.3 or newer and yaml-cpp. Tested with Qt 6.8 on Debian 13; on
+distributions with older Qt or CMake use the portable build instead.
 
-If you plan to use `kdesu`, `gksu` or `xdg-su`, then you may wish to add the following lines to `/etc/sudoers` (using `visudo`). This will allow one to run `/sbin/losetup`, which is used for building the mounted `.iso` menu lists without prompting for root password.
+On Debian 13:
 
-```
-#---------- Cut here -------------------------
-Cmnd_Alias Q4WINE_COMMS=/sbin/losetup
-User_Alias Q4WINE_USERS=%games,%users
-
-Q4WINE_USERS ALL=(ALL) NOPASSWD: Q4WINE_COMMS
-#---------- End of Cut -----------------------
+```sh
+sudo apt install cmake ninja-build g++ qt6-base-dev qt6-tools-dev qt6-tools-dev-tools \
+  qt6-l10n-tools qt6-svg-dev libqt6sql6-sqlite libarchive-dev libyaml-cpp-dev icoutils
 ```
 
-## Uninstall
+Other distributions (package names not tested): Fedora
+`cmake qt6-qtbase-devel qt6-qttools-devel qt6-qtsvg-devel libarchive-devel yaml-cpp-devel icoutils`;
+Arch `cmake qt6-base qt6-tools qt6-svg libarchive yaml-cpp icoutils`;
+openSUSE `cmake qt6-base-devel qt6-tools-devel qt6-svg-devel libarchive-devel yaml-cpp-devel icoutils`.
 
-To uninstall q4wine, run the following command from within q4wine's build root:
+Build and install:
 
-```bash
-xargs rm < install_manifest.txt
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build
+sudo cmake --install build
 ```
 
-You may wish to remove Desktop menu structure as well:
+Uninstall with `sudo xargs rm < build/install_manifest.txt`.
 
-```bash
-$HOME/.local/share/applications/q4wine
-```
+Useful CMake options:
 
-Use kbuildsycoca or kbuildsycoca6 (for KDE) to refresh application menu.
+| Option | Default | Meaning |
+|---|---|---|
+| `CMAKE_INSTALL_PREFIX` | `/usr/local` | Installation prefix |
+| `RELEASE` | `ON` | `OFF` runs Q4Wine-Plus from the build tree (development) |
+| `BUILD_TESTING` | `ON` | Build the unit, integration and GUI tests |
+| `Q4WINE_PORTABLE` | `OFF` | Relocatable layout (`$ORIGIN` library paths), used by the portable build |
+| `WITH_ICOUTILS` | `ON` | Icon extraction with icoutils (needs `wrestool`/`icotool` at configure time) |
+| `WITH_DBUS` | `ON` | Desktop notifications through D-Bus |
+| `DEBUG` | `OFF` | Debug messages on stdout |
 
+The portable tarball is built with `packaging/build-portable.sh`; see
+[packaging/README.md](packaging/README.md).
 
-## Known Issues:
+## Where things are
 
-### Non-standard directories
+| What | Where |
+|---|---|
+| Settings and database | `~/.config/q4wine` |
+| Default location for new prefixes | `~/.local/share/wineprefixes` (GUI), `~/wine` (`q4wine-ctl prefix create`) |
+| Installed runners and DXVK/VKD3D builds | `~/.local/share/q4wine/runners`, `.../components` |
+| Snapshots | `~/.local/share/q4wine/snapshots` |
+| Your own recipes | `~/.local/share/q4wine/recipes` |
+| Downloads and debug logs | `~/.cache/q4wine` |
+| Extra runner repositories | `~/.config/q4wine/repositories` |
 
-If you have installed q4wine in a non-standard directory,
-and you get the following error message: "error while loading shared libraries: libq4wine-core.so",
-then you need to override LD_LIBRARY_PATH variable.
+## Development
 
-```bash
-LD_LIBRARY_PATH={$path_to_q4wine_prefix}/lib/ q4wine
-```
+- `cmake -S . -B build -G Ninja -DRELEASE=OFF` builds a version that runs
+  from the build tree: `./build/src/q4wine-gui/q4wine`.
+- `ctest --test-dir build` runs the tests. `test_winetool` also uses a real
+  Wine when one is installed; `Q4WINE_TEST_NETWORK=1` additionally installs
+  the 7-Zip recipe end to end.
+- [docs/MODERNIZATION.md](docs/MODERNIZATION.md) describes the design of the
+  backend (`src/backend`), `q4wine-ctl` and the new dialogs.
 
-### q4wine prevents user from running winecfg from KRunner even after uninstalling:
+Bugs and ideas: [issues](https://github.com/Wine-Plus/q4wine/issues).
 
-You may wish to remove Desktop menu structure as well:
+## Credits and license
 
-```bash
-$HOME/.local/share/applications/q4wine
-```
+Q4Wine was written by Oleksii S. Malakhov (John Brezerk); the general idea
+came from WineTools by Frank Hendriksen. See [AUTHORS.md](AUTHORS.md) for all
+contributors and translators. The original project is at
+https://github.com/brezerk/q4wine, its documentation at
+https://q4wine.brezblock.org.ua.
 
-Use kbuildsycoca or kbuildsycoca6 (for KDE) to refresh application menu.
-
-## Changelog
-
-See [ChangeLog](./Changelog.md) file for details
+Q4Wine-Plus is free software under the [GNU GPL version 3](COPYING) or later
+and comes with absolutely no warranty.

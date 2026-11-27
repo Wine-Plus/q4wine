@@ -21,7 +21,7 @@ install.sh again after moving it).
 
 Requirements
 ------------
-  - x86_64 Linux with glibc 2.36 or newer (Debian 12, Ubuntu 22.04 and newer)
+  - x86_64 Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and newer)
   - X11 or XWayland
   - Wine is not included: use your distribution's Wine, or download a runner
     in Q4Wine (Prefixes > Manage Wine runners), e.g. Wine-Plus:
