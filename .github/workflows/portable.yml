@@ -40,7 +40,7 @@ jobs:
             build-essential cmake ninja-build pkg-config \
             libgl1-mesa-dev libglx-dev libopengl-dev \
             zlib1g-dev liblzma-dev libzstd-dev libbz2-dev \
-            icoutils \
+            icoutils xvfb xauth \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-render-util0 libxcb-util1 libxcb-xkb1 \
             libxkbcommon0 libxkbcommon-x11-0
@@ -75,8 +75,8 @@ jobs:
             exit 1
           fi
 
-      # Starts the bundled binaries without a display: proves Qt, the plugins
-      # and libq4wine-core load from the bundle on a clean system.
+      # Starts the bundled binaries without the runner's Qt: proves Qt, the
+      # plugins and libq4wine-core load from the bundle on a clean system.
       - name: Smoke test
         run: |
           dir=$(mktemp -d)
@@ -88,7 +88,9 @@ jobs:
           unset QT_PLUGIN_PATH LD_LIBRARY_PATH QML2_IMPORT_PATH
           "$b/bin/q4wine-ctl" --help > /dev/null
           "$b/bin/q4wine-ctl" recipe list
-          QT_QPA_PLATFORM=offscreen "$b/bin/q4wine" --version
+          # The bundle only ships the xcb platform plugin, so start the GUI on a
+          # virtual X server: this loads the bundled xcb plugin and its libraries.
+          xvfb-run -a "$b/bin/q4wine" --version
 
       - uses: actions/upload-artifact@v7
         with:
