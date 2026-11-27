@@ -891,7 +891,8 @@ void MainWindow::mainIndex_Click() {
 }
 
 void MainWindow::mainWebsite_Click() {
-  CoreLib->openHomeUrl("");
+  // Q4Wine-Plus' own page; documentation and Donate stay with Q4Wine.
+  CoreLib->openUrl(QStringLiteral(APP_HOMEPAGE));
   return;
 }
 
@@ -901,7 +902,8 @@ void MainWindow::mainDonate_Click() {
 }
 
 void MainWindow::mainBugs_Click() {
-  CoreLib->openHomeUrl("bugs/");
+  // Q4Wine-Plus bugs go to its own issue tracker, not to the Q4Wine author.
+  CoreLib->openUrl(QStringLiteral(APP_BUG_EMAIL));
   return;
 }
 

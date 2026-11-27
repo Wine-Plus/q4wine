@@ -6,6 +6,58 @@ Q4Wine is a Qt GUI for Wine that helps manage Wine prefixes and installed applic
 
 # Changelog
 
+## Q4Wine-Plus 2.0.0
+
+First release of Q4Wine-Plus, based on Q4Wine 1.4.2. All existing Q4Wine
+features, settings and prefixes keep working; the new features come with a
+GUI-free backend and the `q4wine-ctl` command line tool.
+
+Added:
+
+- Wine runners: download, verify (MD5/size), install, remove and register
+  Wine builds (Kron4ek, Soda, Caffe, GE-Proton, ...) from the Bottles
+  components repository; installed runners become Q4Wine Wine versions
+  (*Manage Wine runners*, `q4wine-ctl runner`);
+- Extra runner repositories in the Bottles format next to the Bottles one,
+  e.g. your own Wine builds such as Wine-Plus (`q4wine-ctl repo`);
+- Switching a prefix to another runner updates it with `wineboot -u`
+  (`q4wine-ctl prefix set-runner`);
+- Dependencies: unattended winetricks installs with progress, log and an
+  optional snapshot first (*Dependencies*, `q4wine-ctl deps`);
+- DXVK and VKD3D-Proton: enable, switch and disable per prefix, restoring
+  the original DLLs (*DXVK / VKD3D*, `q4wine-ctl component`);
+- Prefix snapshots as tar.zst archives with atomic restore (*Snapshots*,
+  `q4wine-ctl snapshot`);
+- Installation recipes in YAML that prepare a prefix, install a program and
+  add its launchers; bundled: 7-Zip, Notepad++, .NET 4.8 and Visual C++
+  application templates (*Install from recipe*, `q4wine-ctl recipe`);
+- Diagnostics: system and prefix health checks, debug runs with WINEDEBUG
+  presets, and Wine log analysis that maps missing DLLs to winetricks verbs
+  (*Diagnostics*, *System diagnostics*, `q4wine-ctl doctor`);
+- `q4wine-ctl prefix create|list|kill|winver|launcher`;
+- Portable build: a tarball with Qt and all libraries bundled that runs on
+  x86_64 Linux with glibc 2.35+ (Ubuntu 22.04, Debian 12 and newer), with an
+  optional `install.sh` for the menu and command line;
+- Unit, integration and GUI tests (`ctest`).
+
+Updated:
+
+- The install prefix is resolved at runtime, so relocated installs work;
+  `-DQ4WINE_PORTABLE=ON` for a fully relocatable build;
+- When Qt reports no icon theme (no desktop integration plugin), an installed
+  one (Breeze, Adwaita, Papirus, ...) is used;
+- New build dependencies: libarchive and yaml-cpp.
+
+Fixed:
+
+- `make install` failing to find the translations with Qt < 6.9;
+- Development builds only starting from inside the build directory (and
+  crashing elsewhere);
+- Q4Wine silently not starting after a crash until reboot (stale POSIX
+  shared memory with Qt >= 6.6);
+- Remaining `QComboBox::currentIndexChanged(QString)` connections (prefix
+  Wine version, proxy type) that did nothing with Qt 6.
+
 ## Version 1.4.2
 
 Fixed:

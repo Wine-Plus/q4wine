@@ -140,7 +140,9 @@ int main(int argc, char *argv[]) {
   if (app.arguments().count() > 1) {
     if ((app.arguments().at(1) == "--version") or
         (app.arguments().at(1) == "-v")) {
-      Qcout << QString("%1 %2").arg(APP_SHORT_NAME).arg(APP_VERS) << Qt::endl;
+      Qcout << QString("%1 %2 (%3, based on Q4Wine %4)")
+                   .arg(APP_SHORT_NAME, APP_VERS, APP_NAME, APP_UPSTREAM_VERS)
+            << Qt::endl;
       Qcout << QString(
                    "Copyright (C) 2008-2025 by Oleksii S. Malakhov "
                    "<brezerk@gmail.com>")
@@ -197,7 +199,7 @@ int main(int argc, char *argv[]) {
             << Qt::endl;
       Qcout << QObject::tr("%1 homepage: <%2>")
                    .arg(APP_SHORT_NAME)
-                   .arg(APP_WEBSITE)
+                   .arg(APP_HOMEPAGE)
             << Qt::endl;
       Qcout << QObject::tr(
                    "General help using GNU software: "

@@ -56,7 +56,7 @@ cp "$DIR/share/icons/hicolor/scalable/apps/q4wine.svg" "$ICONS/q4wine-plus.svg" 
 cat > "$DESKTOP" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Q4Wine
+Name=Q4Wine-Plus
 GenericName=Wine manager
 Comment=Manage Wine prefixes, runners and Windows programs
 Exec="$DIR/bin/q4wine" %u

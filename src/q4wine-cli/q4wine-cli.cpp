@@ -163,7 +163,7 @@ int main(int argc, char *argv[]) {
                    .arg(APP_BUG_EMAIL)
             << Qt::endl;
       Qcout << QObject::tr("%1 homepage: <%2>")
-                   .arg(APP_WEBSITE)
+                   .arg(APP_HOMEPAGE)
                    .arg(APP_SHORT_NAME)
             << Qt::endl;
       Qcout << QObject::tr(

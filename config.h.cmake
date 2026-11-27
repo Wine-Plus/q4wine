@@ -35,10 +35,13 @@
 #define D_SORT_TYPE_BY_DATE_ASC 3
 #define D_SORT_TYPE_BY_DATE_DSC 4
 
-#define APP_NAME "Q4Wine"
+#define APP_NAME "Q4Wine-Plus"
 #define APP_SHORT_NAME "q4wine"
 #define APP_WEBSITE "q4wine.brezblock.org.ua"
-#define APP_BUG_EMAIL "brezerk@gmail.com"
+/* Q4Wine-Plus: bugs and homepage are the fork's; documentation stays on
+ * APP_WEBSITE (the original Q4Wine site). */
+#define APP_BUG_EMAIL "https://github.com/Wine-Plus/q4wine/issues"
+#define APP_HOMEPAGE "https://github.com/Wine-Plus/q4wine"
 
 #define APPDB_EXPORT_VERSION "1.0"
 

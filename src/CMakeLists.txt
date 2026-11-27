@@ -4,7 +4,9 @@ PROJECT(q4wine)
 
 SET(CMAKE_VERBOSE_MAKEFILE ON)
 
-SET(APP_VERSION "1.4.2")
+SET(APP_VERSION "2.0.0")
+# Q4Wine release this version is based on (shown in About and --version).
+SET(APP_UPSTREAM_VERSION "1.4.2")
 SET(APP_NAME_GLOBAL "q4wine")
 
 if(POLICY CMP0011)
@@ -175,6 +177,7 @@ file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define APP_ARCH \"${CMAKE_HOST_SYST
 file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define APP_HOST \"${CMAKE_SYSTEM_NAME}\"\n" )
 
 file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define APP_VERS \"${APP_VERSION}\"\n")
+file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define APP_UPSTREAM_VERS \"${APP_UPSTREAM_VERSION}\"\n")
     MESSAGE(STATUS "Version                       : ${APP_VERSION}")
 file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define APP_PREF_DEFAULT \"${CMAKE_INSTALL_PREFIX}\"\n" )
 # APP_PREF itself is resolved at runtime (see appprefix.h.in).

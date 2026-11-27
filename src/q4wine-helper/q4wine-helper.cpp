@@ -212,7 +212,7 @@ int main(int argc, char *argv[]) {
             << Qt::endl;
       Qcout << QObject::tr("%1 homepage: <%2>")
                    .arg(APP_SHORT_NAME)
-                   .arg(APP_WEBSITE)
+                   .arg(APP_HOMEPAGE)
             << Qt::endl;
       Qcout << QObject::tr(
                    "General help using GNU software: "

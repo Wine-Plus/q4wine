@@ -43,9 +43,11 @@ About::About(QWidget *parent, Qt::WindowFlags f) : QDialog(parent, f) {
 
   lblLogo->setPixmap(CoreLib->loadPixmap("q4wine"));
   lblVersion->setText(
-      QString("<span style=\"font-size:14pt; font-weight:600;\">%1 %2</span>")
+      QString("<span style=\"font-size:14pt; font-weight:600;\">%1 %2</span><br>"
+              "<span>%3</span>")
           .arg(APP_NAME)
-          .arg(APP_VERS));
+          .arg(APP_VERS)
+          .arg(tr("based on Q4Wine %1 by Oleksii S. Malakhov").arg(APP_UPSTREAM_VERS)));
 
   txtTranslation->setHtml(T_TRANSLATIONS);
 

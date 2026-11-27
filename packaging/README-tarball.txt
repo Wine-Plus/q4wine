@@ -1,5 +1,5 @@
-Q4Wine (Wine-Plus edition) - portable build
-============================================
+Q4Wine-Plus - portable build
+============================
 
 A Qt GUI and command-line tool to manage Wine prefixes, Wine runners
 (including Wine-Plus), winetricks dependencies, DXVK/VKD3D, snapshots,

@@ -1,3 +1,38 @@
+# Q4Wine-Plus
+
+Q4Wine-Plus is an extended version of [Q4Wine](https://github.com/brezerk/q4wine)
+1.4.2, the Qt GUI for Wine that helps manage Wine prefixes and installed
+applications. It keeps Q4Wine's compact, power-user interface and adds Wine
+runner management, winetricks dependencies, DXVK/VKD3D-Proton, prefix
+snapshots, installation recipes, diagnostics and the `q4wine-ctl` command line
+tool (see [Wine manager features](#wine-manager-features) and the
+[changelog](Changelog.md)). Existing Q4Wine settings and prefixes keep working.
+
+It works with any Wine, and pairs well with [Wine-Plus](https://github.com/Wine-Plus/wine),
+a Wine build with fixes for applications that don't run on upstream Wine.
+
+Q4Wine-Plus is developed with the help of an AI coding assistant (Claude, by
+Anthropic). It is not affiliated with the original Q4Wine project or with WineHQ.
+
+### Download
+
+- **Portable build** (x86_64, glibc 2.35+: Ubuntu 22.04, Debian 12 and newer):
+  download `q4wine-plus-<version>-linux-x86_64.tar.gz` from
+  [Releases](https://github.com/Wine-Plus/q4wine/releases), unpack it anywhere
+  and run `./q4wine`. `./install.sh` adds a menu entry and the commands to
+  `~/.local/bin` (no root needed); see `README.txt` inside.
+- **From source**: see [Installation](#installation) below.
+- **Wine-Plus runners** in Q4Wine-Plus:
+  `q4wine-ctl repo add https://raw.githubusercontent.com/Wine-Plus/wine/repo/`,
+  then install one under *Prefixes > Manage Wine runners*.
+
+Bugs and ideas: [issues](https://github.com/Wine-Plus/q4wine/issues).
+
+---
+
+*The rest of this file is Q4Wine's documentation, extended where Q4Wine-Plus
+differs.*
+
 # Qt GUI for Wine
 
 Q4Wine is a Qt GUI for Wine that helps manage Wine prefixes and installed applications.
@@ -48,7 +83,7 @@ Build dependencies by distribution:
 
 ## Wine manager features
 
-This fork adds a GUI-free backend (`src/backend`), the `q4wine-ctl` command
+Q4Wine-Plus adds a GUI-free backend (`src/backend`), the `q4wine-ctl` command
 line tool and new dialogs, while keeping all existing Q4Wine functionality.
 See [docs/MODERNIZATION.md](docs/MODERNIZATION.md) for the design.
 
