@@ -1,0 +1,109 @@
+# Portable tarball of Q4Wine (see packaging/README.md).
+# Pushes to `plus` produce a downloadable artifact; tags `plus-*` also
+# publish the tarball as a GitHub release.
+name: Portable build
+
+on:
+  push:
+    branches: [plus]
+    tags: ['plus-*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # The oldest supported Ubuntu keeps the glibc requirement low; the result
+    # runs on that and anything newer.
+    runs-on: ubuntu-22.04
+    env:
+      # Highest glibc the tarball may need: Debian 12. Above it, the build fails
+      # instead of silently dropping those systems.
+      MAX_GLIBC: "2.36"
+      QT_VERSION: "6.8.3"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0    # git describe for the version
+
+      # Build tools, the development files of the system libraries linked
+      # dynamically (zlib, xz, zstd, bzip2), and the runtime-only libraries the
+      # deploy script copies into the bundle (Qt 6 needs libxcb-cursor and the
+      # xcb-util family, which many distributions do not install by default).
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config \
+            libgl1-mesa-dev libglx-dev libopengl-dev \
+            zlib1g-dev liblzma-dev libzstd-dev libbz2-dev \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-render-util0 libxcb-util1 libxcb-xkb1 \
+            libxkbcommon0 libxkbcommon-x11-0
+
+      # Official Qt binaries: Ubuntu 22.04 only has Qt 6.2.
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+
+      - name: Build portable tarball
+        id: build
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/plus-* ]]; then
+            export NAME="q4wine-${GITHUB_REF_NAME}-linux-x86_64"
+          fi
+          bash packaging/build-portable.sh "$QT_ROOT_DIR" "$RUNNER_TEMP/out"
+          f=$(ls "$RUNNER_TEMP"/out/*.tar.gz)
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+          echo "floor=$(cat "$RUNNER_TEMP/out/glibc-floor")" >> "$GITHUB_OUTPUT"
+
+      - name: Check glibc floor
+        run: |
+          floor="${{ steps.build.outputs.floor }}"
+          echo "bundle requires glibc $floor, limit is $MAX_GLIBC"
+          if [ "$(printf '%s\n%s\n' "$floor" "$MAX_GLIBC" | sort -V | tail -1)" != "$MAX_GLIBC" ]; then
+            echo "::error::bundle requires glibc $floor, above the $MAX_GLIBC limit"
+            exit 1
+          fi
+
+      # Starts the bundled binaries without a display: proves Qt, the plugins
+      # and libq4wine-core load from the bundle on a clean system.
+      - name: Smoke test
+        run: |
+          dir=$(mktemp -d)
+          tar -C "$dir" -xzf "${{ steps.build.outputs.file }}"
+          b=$(ls -d "$dir"/*/)
+          export HOME=$(mktemp -d)
+          # install-qt-action points these at the runner's Qt; the bundle must
+          # work without them.
+          unset QT_PLUGIN_PATH LD_LIBRARY_PATH QML2_IMPORT_PATH
+          "$b/bin/q4wine-ctl" --help > /dev/null
+          "$b/bin/q4wine-ctl" recipe list
+          QT_QPA_PLATFORM=offscreen "$b/bin/q4wine" --version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: q4wine-portable-linux-x86_64
+          path: ${{ steps.build.outputs.file }}
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/plus-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f="${{ steps.build.outputs.file }}"
+          (cd "$(dirname "$f")" && sha256sum "$(basename "$f")" > "$f.sha256")
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$f" "$f.sha256" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$f" "$f.sha256" \
+              --title "Q4Wine ${GITHUB_REF_NAME#plus-} (portable)" \
+              --notes "Portable build for x86_64 Linux (glibc ${{ steps.build.outputs.floor }} or newer). Unpack and run ./q4wine, or ./install.sh for a menu entry. See README.txt inside."
+          fi

@@ -38,6 +38,17 @@ target_link_libraries(q4wine-backend
     PUBLIC Qt6::Core Qt6::Network Qt6::Sql
     PRIVATE LibArchive::LibArchive yaml-cpp::yaml-cpp)
 
+# A static libarchive (portable tarball, packaging/build-deps.sh) also needs
+# its compression libraries; libarchive.pc lists them in Libs.private.
+if (LibArchive_LIBRARY MATCHES "\\.a$")
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBARCHIVE_PC REQUIRED libarchive)
+    set(_la_deps ${LIBARCHIVE_PC_STATIC_LIBRARIES})
+    list(REMOVE_ITEM _la_deps archive)
+    message(STATUS "Static libarchive, linking: ${_la_deps}")
+    target_link_libraries(q4wine-backend PRIVATE ${_la_deps})
+endif()
+
 # Bundled installation recipes.
 target_compile_definitions(q4wine-backend PRIVATE
     Q4WINE_DATA_RECIPES_DIR="${THEMES_ENTRY_PATH}/recipes")
