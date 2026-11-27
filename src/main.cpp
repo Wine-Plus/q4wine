@@ -17,6 +17,9 @@
  ***************************************************************************/
 
 #include <QApplication>
+#include <QFileInfo>
+#include <QIcon>
+#include <QStandardPaths>
 #include <QMessageBox>
 #include <QTextStream>
 #include <QTranslator>
@@ -44,6 +47,25 @@
 
 int main(int argc, char *argv[]) {
   SingleApplication app(argc, argv);
+
+  // Without a desktop platform theme (e.g. the portable build, whose Qt has
+  // no KDE/GNOME integration plugin) Qt knows no icon theme, and icons looked
+  // up by name stay empty. Use the first common theme that is installed.
+  if (QIcon::themeName().isEmpty() || QIcon::themeName() == QLatin1String("hicolor")) {
+    const QStringList dirs =
+        QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("icons"),
+                                  QStandardPaths::LocateDirectory);
+    for (const char *theme : {"breeze", "Adwaita", "Papirus", "elementary", "oxygen", "Tango", "gnome"}) {
+      bool found = false;
+      for (const QString &d : dirs)
+        if (QFileInfo::exists(d + QLatin1Char('/') + QLatin1String(theme) + QStringLiteral("/index.theme")))
+          found = true;
+      if (found) {
+        QIcon::setThemeName(QLatin1String(theme));
+        break;
+      }
+    }
+  }
 
   QTextStream QErr(stderr);
 
