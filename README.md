@@ -12,8 +12,6 @@ a Wine build with fixes for applications that don't run on upstream Wine.
 Q4Wine-Plus is developed with the help of an AI coding assistant (Claude, by
 Anthropic). It is not affiliated with the original Q4Wine project or with WineHQ.
 
-[![Stand With Ukraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/banner-direct.svg)](https://stand-with-ukraine.pp.ua)
-
 ## Features
 
 Everything Q4Wine does — prefixes, program launchers organised in folders,
@@ -134,6 +132,8 @@ came from WineTools by Frank Hendriksen. See [AUTHORS.md](AUTHORS.md) for all
 contributors and translators. The original project is at
 https://github.com/brezerk/q4wine, its documentation at
 https://q4wine.brezblock.org.ua.
+
+[![Stand With Ukraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/banner-direct.svg)](https://stand-with-ukraine.pp.ua)
 
 Q4Wine-Plus is free software under the [GNU GPL version 3](COPYING) or later
 and comes with absolutely no warranty.
