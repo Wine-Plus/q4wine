@@ -1,0 +1,39 @@
+
+/* Install prefix, resolved at runtime (appended to config.h by CMake).
+ *
+ * Q4Wine finds its helper, themes, translations and recipes under APP_PREF.
+ * Instead of only the prefix it was configured with, it uses the directory
+ * the running binary lives in when that looks like an installation
+ * (<prefix>/bin/<binary> next to <prefix>/share/q4wine). This makes the
+ * portable tarball work wherever it is unpacked, and also relocated or
+ * staged installs. Q4WINE_PREFIX overrides both. */
+#ifdef __cplusplus
+#include <QByteArray>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+
+inline const char *q4wine_app_prefix() {
+  static QByteArray resolved;
+  if (!resolved.isEmpty()) return resolved.constData();
+
+  QByteArray prefix = qgetenv("Q4WINE_PREFIX");
+  if (prefix.isEmpty() && QCoreApplication::instance()) {
+    const QString root =
+        QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/.."));
+    if (QFileInfo(root + QStringLiteral("/share/q4wine")).isDir())
+      prefix = QFile::encodeName(root);
+  }
+  if (prefix.isEmpty()) {
+    /* Not cached before QCoreApplication exists: applicationDirPath() needs it. */
+    if (!QCoreApplication::instance()) return APP_PREF_DEFAULT;
+    prefix = APP_PREF_DEFAULT;
+  }
+  resolved = prefix;
+  return resolved.constData();
+}
+#define APP_PREF q4wine_app_prefix()
+#else
+#define APP_PREF APP_PREF_DEFAULT
+#endif

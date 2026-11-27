@@ -142,8 +142,18 @@ ENDIF( ${CMAKE_SYSTEM_NAME} MATCHES Darwin )
 # which point to directories outside the build tree to the install RPATH
 #SET(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
+# Portable (relocatable) layout for the tarball: <prefix>/bin, <prefix>/lib
+# (Qt and libq4wine-core side by side), <prefix>/share/q4wine. Binaries and
+# libraries find each other through $ORIGIN instead of absolute paths.
+option(Q4WINE_PORTABLE "Relocatable build: RUNPATH \$ORIGIN/../lib, core library in <prefix>/lib" OFF)
+IF( Q4WINE_PORTABLE )
+    SET( LIBS_ENTRY_PATH ${CMAKE_INSTALL_PREFIX}/lib )
+ENDIF( Q4WINE_PORTABLE )
+
 IF( NOT ${CMAKE_SYSTEM_NAME} MATCHES Darwin )
-    IF( NOT DEFINED SKIP_RPATH )
+    IF( Q4WINE_PORTABLE )
+        SET(CMAKE_INSTALL_RPATH "\$ORIGIN/../lib")
+    ELSEIF( NOT DEFINED SKIP_RPATH )
         SET(CMAKE_INSTALL_RPATH "${LIBS_ENTRY_PATH}")
     ELSE( NOT DEFINED SKIP_RPATH )
         MESSAGE(STATUS "NOTE: Skip for RPATH build!")
@@ -166,7 +176,10 @@ file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define APP_HOST \"${CMAKE_SYSTEM_NA
 
 file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define APP_VERS \"${APP_VERSION}\"\n")
     MESSAGE(STATUS "Version                       : ${APP_VERSION}")
-file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define APP_PREF \"${CMAKE_INSTALL_PREFIX}\"\n" )
+file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define APP_PREF_DEFAULT \"${CMAKE_INSTALL_PREFIX}\"\n" )
+# APP_PREF itself is resolved at runtime (see appprefix.h.in).
+file(READ ${CMAKE_SOURCE_DIR}/src/appprefix.h.in Q4WINE_APPPREFIX_H)
+file(APPEND ${PROJECT_BINARY_DIR}/config.h "${Q4WINE_APPPREFIX_H}")
 
 IF( ${CMAKE_SYSTEM_NAME} MATCHES Darwin )
     file(APPEND ${PROJECT_BINARY_DIR}/config.h "#define _CORELIB_PATH_ \"q4wine.app/Contents/Frameworks/libq4wine-core\"\n" )

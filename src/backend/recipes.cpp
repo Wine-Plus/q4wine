@@ -7,6 +7,7 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -213,8 +214,16 @@ QStringList searchPaths() {
 #ifdef Q4WINE_SOURCE_RECIPES_DIR
   dirs << QStringLiteral(Q4WINE_SOURCE_RECIPES_DIR);
 #endif
+  // Bundled recipes next to the running binary (<prefix>/bin -> <prefix>/share),
+  // so relocated installs and the portable tarball find them.
+  if (QCoreApplication::instance()) {
+    const QString bundled = QDir::cleanPath(QCoreApplication::applicationDirPath() +
+                                            QStringLiteral("/../share/q4wine/recipes"));
+    if (QFileInfo(bundled).isDir()) dirs << bundled;
+  }
 #ifdef Q4WINE_DATA_RECIPES_DIR
-  dirs << QStringLiteral(Q4WINE_DATA_RECIPES_DIR);
+  if (!dirs.contains(QStringLiteral(Q4WINE_DATA_RECIPES_DIR)))
+    dirs << QStringLiteral(Q4WINE_DATA_RECIPES_DIR);
 #endif
   const QString extra = qEnvironmentVariable("Q4WINE_RECIPES_PATH");
   if (!extra.isEmpty()) dirs << extra.split(':', Qt::SkipEmptyParts);
