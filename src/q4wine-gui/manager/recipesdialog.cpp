@@ -70,7 +70,9 @@ RecipesDialog::RecipesDialog(const QString &defaultPrefix, QWidget *parent) : QD
   tg->addWidget(prefixes_, 1, 1);
   tg->addWidget(snapshot_, 1, 2, 1, 2);
   tg->setColumnStretch(1, 1);
-  if (!defaultPrefix.isEmpty() && prefixes_->findData(defaultPrefix) >= 0) {
+  // "Default" (~/.wine) is only pre-selected on request, never implicitly.
+  if (!defaultPrefix.isEmpty() && defaultPrefix != QLatin1String("Default") &&
+      prefixes_->findData(defaultPrefix) >= 0) {
     prefixes_->setCurrentIndex(prefixes_->findData(defaultPrefix));
     existingPrefix_->setChecked(true);
   } else {

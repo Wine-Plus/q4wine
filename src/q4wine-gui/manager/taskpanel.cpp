@@ -19,6 +19,8 @@
 TaskPanel::TaskPanel(BackgroundTask *task, QWidget *parent) : QWidget(parent) {
   status_ = new QLabel(tr("Ready"), this);
   status_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  // Long status lines must clip, not widen the dialog.
+  status_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
   bar_ = new QProgressBar(this);
   bar_->setMaximumHeight(16);
   bar_->setMaximumWidth(220);
@@ -65,10 +67,13 @@ TaskPanel::TaskPanel(BackgroundTask *task, QWidget *parent) : QWidget(parent) {
 
 void TaskPanel::appendLog(const QString &line) {
   log_->appendPlainText(QTime::currentTime().toString("HH:mm:ss ") + line);
-  status_->setText(line.left(160));
+  setStatus(line);
 }
 
-void TaskPanel::setStatus(const QString &text) { status_->setText(text); }
+void TaskPanel::setStatus(const QString &text) {
+  status_->setText(text.left(160));
+  status_->setToolTip(text);
+}
 
 QString TaskPanel::logText() const { return log_->toPlainText(); }
 

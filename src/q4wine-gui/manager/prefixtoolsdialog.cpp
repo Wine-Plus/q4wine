@@ -24,6 +24,7 @@
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QSet>
 #include <QSplitter>
 #include <QStandardPaths>
@@ -422,10 +423,16 @@ void PrefixToolsDialog::refreshComponents() {
                  if (c.channel != "stable" || seen.contains(c.name)) continue;
                  it->versions->addItem(c.name, c.name);
                }
-               if (st) {
-                 const int idx = it->versions->findData(st->version);
-                 if (idx >= 0) it->versions->setCurrentIndex(idx);
+               int idx = st ? it->versions->findData(st->version) : -1;
+               if (idx < 0) {
+                 // Prefer upstream builds ("dxvk-3.1.1", "vkd3d-proton-3.1")
+                 // over forks such as dxvk-gplasync, which the repository
+                 // may list first.
+                 static const QRegularExpression upstream("^(dxvk|vkd3d-proton)-\\d");
+                 for (int i = 0; i < it->versions->count() && idx < 0; ++i)
+                   if (upstream.match(it->versions->itemData(i).toString()).hasMatch()) idx = i;
                }
+               if (idx >= 0) it->versions->setCurrentIndex(idx);
              }
              updateButtons();
            });
