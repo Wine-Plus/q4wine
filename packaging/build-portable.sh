@@ -28,7 +28,17 @@ ARCH=$(uname -m)
 [ -x "$QT/bin/qmake" ] || [ -d "$QT/lib/cmake/Qt6" ] || {
   echo "build-portable: $QT is not a Qt installation" >&2; exit 1; }
 
-version=$(git -C "$SRC" describe --tags --always 2>/dev/null | sed 's/^v//' || echo dev)
+# <Q4Wine version>-<commits on top of it>-g<commit>, e.g. 1.4.2-20-g4039eed.
+# Counted from the upstream release tag when the clone has it, otherwise
+# from the commit that set APP_VERSION.
+base=$(sed -n 's/^SET(APP_VERSION "\(.*\)")/\1/p' "$SRC/src/CMakeLists.txt")
+if tag=$(git -C "$SRC" describe --tags --abbrev=0 --match "v$base" 2>/dev/null); then
+  version=$(git -C "$SRC" describe --tags --match "$tag" | sed 's/^v//')
+else
+  since=$(git -C "$SRC" log -1 --format=%H -S"SET(APP_VERSION \"$base\")" -- src/CMakeLists.txt 2>/dev/null)
+  count=$(git -C "$SRC" rev-list --count "${since:+$since..}HEAD" 2>/dev/null || echo 0)
+  version="$base-$count-g$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+fi
 NAME=${NAME:-q4wine-plus-$version-linux-$ARCH}
 BUNDLE=$OUT/$NAME
 DEPS=$OUT/deps
