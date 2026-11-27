@@ -4,6 +4,7 @@
  ***************************************************************************/
 
 // q4wine-ctl runner ...: list / available / install / remove / register
+// q4wine-ctl repo ...: list / add / remove (extra component repositories)
 
 #include <QDateTime>
 
@@ -36,6 +37,7 @@ int runnerList(const Args &a) {
 int runnerAvailable(const Args &a) {
   q4w::ComponentRepository repo;
   if (q4w::Result r = repo.refresh(a.has("offline")); !r) return fail(r.error);
+  for (const QString &w : repo.warnings()) err() << "warning: " << w << Qt::endl;
   q4w::RunnerManager rm;
   const QString filter = a.at(0);
   const QString channel = a.value("channel", "stable");
@@ -110,6 +112,39 @@ int runnerRegister(const Args &a) {
 
 }  // namespace
 
+int repoList(const Args &) {
+  for (const QUrl &u : q4w::ComponentRepository::defaultSources())
+    out() << "builtin\t" << u.toString() << Qt::endl;
+  const QList<QUrl> configured = q4w::ComponentRepository::configuredExtraSources();
+  for (const QUrl &u : q4w::ComponentRepository::extraSources())
+    out() << (configured.contains(u) ? "extra" : "env") << "\t" << u.toString() << Qt::endl;
+  return 0;
+}
+
+int repoAdd(const Args &a) {
+  if (a.at(0).isEmpty()) return fail("usage: q4wine-ctl repo add URL");
+  const QUrl url = QUrl::fromUserInput(a.at(0));
+  if (q4w::Result r = q4w::ComponentRepository::addExtraSource(url); !r) return fail(r.error);
+  // Check that it can be read, but keep it configured either way.
+  q4w::ComponentRepository repo(QList<QUrl>{}, QString(), {url});
+  if (q4w::Result r = repo.refresh(); !r) {
+    err() << "warning: added, but cannot read it yet: " << r.error << Qt::endl;
+    return 0;
+  }
+  out() << "Added " << url.toString() << " (" << repo.components("runners").size()
+        << " runner(s), " << (repo.components("dxvk").size() + repo.components("vkd3d").size())
+        << " DXVK/VKD3D build(s))" << Qt::endl;
+  return 0;
+}
+
+int repoRemove(const Args &a) {
+  if (a.at(0).isEmpty()) return fail("usage: q4wine-ctl repo remove URL");
+  if (q4w::Result r = q4w::ComponentRepository::removeExtraSource(QUrl::fromUserInput(a.at(0))); !r)
+    return fail(r.error);
+  out() << "Removed " << a.at(0) << Qt::endl;
+  return 0;
+}
+
 void registerRunnerCommands() {
   add({"runner", "list", "runner list [--versions]",
        "Installed runners (managed + system Wine)", {}, runnerList});
@@ -124,6 +159,11 @@ void registerRunnerCommands() {
        "Remove a managed runner (refused while a prefix uses it)", {}, runnerRemove});
   add({"runner", "register", "runner register NAME",
        "Register an installed runner as a Q4Wine version", {}, runnerRegister});
+  add({"repo", "list", "repo list",
+       "Component repositories (built-in, extra, Q4WINE_EXTRA_REPOS)", {}, repoList});
+  add({"repo", "add", "repo add URL",
+       "Add a Bottles-format repository, e.g. your own Wine builds", {}, repoAdd});
+  add({"repo", "remove", "repo remove URL", "Remove an extra repository", {}, repoRemove});
 }
 
 }  // namespace ctl

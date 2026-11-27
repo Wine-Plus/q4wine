@@ -24,6 +24,7 @@ struct ComponentInfo {
   QString subCategory;  //!< for runners: "wine" or "proton"
   QString channel;      //!< "stable", "rc", "unstable"
   qint64 date = 0;      //!< unix time, 0 if unknown
+  QUrl source;          //!< repository the entry was read from
 };
 
 struct ComponentFile {
@@ -52,14 +53,32 @@ struct ComponentManifest {
  * manifests live at <base>/<Category>/[<Sub-category>/]<name>.yml.
  * By default the public bottlesdevs/components repository (commit-pinned)
  * is used; Q4WINE_COMPONENTS_REPO overrides it (http(s):// or file://).
+ * `sources` are alternatives: the first one that works is used.
+ *
+ * Extra repositories (e.g. your own Wine builds) are loaded in addition and
+ * merged into the index; each entry remembers where it came from. They are
+ * listed one URL per line in <config>/repositories (see addExtraSource())
+ * and in Q4WINE_EXTRA_REPOS (whitespace separated).
+ *
  * Successful fetches are cached and used when offline.
  */
 class ComponentRepository {
  public:
-  explicit ComponentRepository(const QList<QUrl> &sources = defaultSources(),
-                               const QString &cacheDir = QString());
+  //! Default sources plus the configured extra repositories.
+  ComponentRepository();
+  explicit ComponentRepository(const QList<QUrl> &sources,
+                               const QString &cacheDir = QString(),
+                               const QList<QUrl> &extraSources = {});
 
   static QList<QUrl> defaultSources();
+
+  //! Extra repositories from the config file and Q4WINE_EXTRA_REPOS.
+  static QList<QUrl> extraSources();
+  //! Extra repositories from the config file only (editable list).
+  static QList<QUrl> configuredExtraSources();
+  static Result addExtraSource(const QUrl &url);
+  static Result removeExtraSource(const QUrl &url);
+  static QString extraSourcesFile();
 
   //! Load the index (network first unless offline, then cache).
   Result refresh(bool offline = false);
@@ -73,6 +92,8 @@ class ComponentRepository {
 
   bool isLoaded() const { return !index_.isEmpty(); }
   QUrl activeSource() const { return active_; }
+  //! Problems with extra repositories during the last refresh (non-fatal).
+  QStringList warnings() const { return warnings_; }
 
   static QList<ComponentInfo> parseIndex(const QByteArray &yaml, QString *error);
   static std::optional<ComponentManifest> parseManifest(const QByteArray &yaml,
@@ -83,7 +104,12 @@ class ComponentRepository {
   bool fetchCached(const QUrl &source, const QString &relative, bool offline,
                    QByteArray *data, QString *error) const;
 
+  bool loadIndex(const QUrl &source, bool offline, QList<ComponentInfo> *out,
+                 QString *error) const;
+
   QList<QUrl> sources_;
+  QList<QUrl> extras_;
+  QStringList warnings_;
   QString cacheDir_;
   QList<ComponentInfo> index_;
   QUrl active_;

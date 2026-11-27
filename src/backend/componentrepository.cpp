@@ -10,6 +10,9 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+#include <QSet>
 #include <QSysInfo>
 #include <algorithm>
 
@@ -48,11 +51,71 @@ std::optional<ComponentFile> ComponentManifest::fileForHost() const {
   return std::nullopt;
 }
 
+ComponentRepository::ComponentRepository()
+    : ComponentRepository(defaultSources(), QString(), extraSources()) {}
+
 ComponentRepository::ComponentRepository(const QList<QUrl> &sources,
-                                         const QString &cacheDir)
+                                         const QString &cacheDir,
+                                         const QList<QUrl> &extraSources)
     : sources_(sources),
+      extras_(extraSources),
       cacheDir_(cacheDir.isEmpty() ? Paths::repositoryCacheDir() + "/components"
                                    : cacheDir) {}
+
+QString ComponentRepository::extraSourcesFile() {
+  return Paths::configRoot() + "/repositories";
+}
+
+QList<QUrl> ComponentRepository::configuredExtraSources() {
+  QList<QUrl> out;
+  QFile f(extraSourcesFile());
+  if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) return out;
+  for (const QByteArray &raw : f.readAll().split('\n')) {
+    const QString line = QString::fromUtf8(raw).trimmed();
+    if (line.isEmpty() || line.startsWith('#')) continue;
+    const QUrl url = QUrl::fromUserInput(line);
+    if (url.isValid() && !out.contains(url)) out << url;
+  }
+  return out;
+}
+
+QList<QUrl> ComponentRepository::extraSources() {
+  QList<QUrl> out = configuredExtraSources();
+  const QStringList env = qEnvironmentVariable("Q4WINE_EXTRA_REPOS")
+                              .split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+  for (const QString &e : env) {
+    const QUrl url = QUrl::fromUserInput(e);
+    if (url.isValid() && !out.contains(url)) out << url;
+  }
+  return out;
+}
+
+static Result writeExtraSources(const QList<QUrl> &list) {
+  const QString file = ComponentRepository::extraSourcesFile();
+  QDir().mkpath(QFileInfo(file).absolutePath());
+  QFile f(file);
+  if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+    return Result::failure(QStringLiteral("Cannot write %1: %2").arg(file, f.errorString()));
+  f.write("# Extra component repositories (Bottles format), one URL per line.\n");
+  for (const QUrl &u : list) f.write(u.toString().toUtf8() + '\n');
+  return Result::success();
+}
+
+Result ComponentRepository::addExtraSource(const QUrl &url) {
+  if (!url.isValid() || (url.scheme() != "https" && url.scheme() != "http" && !url.isLocalFile()))
+    return Result::failure(QStringLiteral("Not a http(s):// or file:// URL: %1").arg(url.toString()));
+  QList<QUrl> list = configuredExtraSources();
+  if (list.contains(withSlash(url))) return Result::success();
+  list << withSlash(url);
+  return writeExtraSources(list);
+}
+
+Result ComponentRepository::removeExtraSource(const QUrl &url) {
+  QList<QUrl> list = configuredExtraSources();
+  if (!list.removeAll(url) && !list.removeAll(withSlash(url)))
+    return Result::failure(QStringLiteral("%1 is not configured").arg(url.toString()));
+  return writeExtraSources(list);
+}
 
 QList<QUrl> ComponentRepository::defaultSources() {
   const QString override = qEnvironmentVariable("Q4WINE_COMPONENTS_REPO");
@@ -170,28 +233,58 @@ std::optional<ComponentManifest> ComponentRepository::parseManifest(
   }
 }
 
+bool ComponentRepository::loadIndex(const QUrl &source, bool offline,
+                                    QList<ComponentInfo> *out, QString *error) const {
+  QByteArray data;
+  if (!fetchCached(source, QStringLiteral("index.yml"), offline, &data, error)) return false;
+  QList<ComponentInfo> parsed = parseIndex(data, error);
+  if (parsed.isEmpty()) {
+    if (error && error->isEmpty()) *error = QStringLiteral("%1: empty index").arg(source.toString());
+    return false;
+  }
+  for (ComponentInfo &c : parsed) c.source = source;
+  *out = parsed;
+  return true;
+}
+
 Result ComponentRepository::refresh(bool offline) {
   QStringList problems;
+  QList<ComponentInfo> merged;
+  active_ = QUrl();
+  warnings_.clear();
   for (const QUrl &source : sources_) {
-    QByteArray data;
     QString error;
-    if (!fetchCached(source, QStringLiteral("index.yml"), offline, &data, &error)) {
-      problems << error;
-      continue;
+    if (loadIndex(source, offline, &merged, &error)) {
+      active_ = source;
+      break;
     }
-    QList<ComponentInfo> parsed = parseIndex(data, &error);
-    if (parsed.isEmpty()) {
-      problems << (error.isEmpty() ? QStringLiteral("%1: empty index").arg(source.toString()) : error);
-      continue;
-    }
-    std::stable_sort(parsed.begin(), parsed.end(),
-                     [](const ComponentInfo &a, const ComponentInfo &b) { return a.date > b.date; });
-    index_ = parsed;
-    active_ = source;
-    return Result::success();
+    problems << error;
   }
-  return Result::failure(QStringLiteral("Cannot load components index: %1")
-                             .arg(problems.join("; ")));
+  // Extra repositories come first, so their entries win on name clashes.
+  QList<ComponentInfo> extra;
+  for (const QUrl &source : extras_) {
+    QList<ComponentInfo> parsed;
+    QString error;
+    if (loadIndex(source, offline, &parsed, &error)) {
+      extra << parsed;
+    } else {
+      warnings_ << QStringLiteral("%1: %2").arg(source.toString(), error);
+    }
+  }
+  if (!active_.isValid() && extra.isEmpty())
+    return Result::failure(QStringLiteral("Cannot load components index: %1")
+                               .arg((problems + warnings_).join("; ")));
+  QSet<QString> names;
+  QList<ComponentInfo> all;
+  for (const ComponentInfo &c : extra + merged)
+    if (!names.contains(c.name)) {
+      names.insert(c.name);
+      all << c;
+    }
+  std::stable_sort(all.begin(), all.end(),
+                   [](const ComponentInfo &a, const ComponentInfo &b) { return a.date > b.date; });
+  index_ = all;
+  return Result::success();
 }
 
 QList<ComponentInfo> ComponentRepository::components(const QString &category,
@@ -214,7 +307,9 @@ std::optional<ComponentManifest> ComponentRepository::manifest(
   QString relative = info.category + "/";
   if (!info.subCategory.isEmpty()) relative += info.subCategory + "/";
   relative += info.name + ".yml";
-  const QUrl source = active_.isValid() ? active_ : sources_.value(0);
+  const QUrl source = info.source.isValid() ? info.source
+                     : active_.isValid()   ? active_
+                                           : sources_.value(0);
   QByteArray data;
   if (!fetchCached(source, relative, offline, &data, error)) return std::nullopt;
   return parseManifest(data, error);

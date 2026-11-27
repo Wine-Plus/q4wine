@@ -55,6 +55,7 @@ See [docs/MODERNIZATION.md](docs/MODERNIZATION.md) for the design.
 | Feature | GUI | Command line |
 |---|---|---|
 | Download, verify, install and remove Wine builds (Kron4ek, Soda, Caffe, GE-Proton, ...) from the Bottles components repository; installed builds become Q4Wine Wine versions | Prefixes tab > *Manage Wine runners*, Tools > *Wine runners* | `q4wine-ctl runner available\|install\|remove\|list` |
+| Extra runner repositories in the Bottles format, e.g. your own Wine builds published from GitHub; listed next to the Bottles builds | Runners dialog (own group per repository) | `q4wine-ctl repo add\|remove\|list` |
 | Install winetricks dependencies unattended, with progress and log | Prefixes tab > *Dependencies* | `q4wine-ctl deps list\|install\|installed` |
 | Enable, switch and disable DXVK / VKD3D-Proton per prefix (original DLLs restored) | Prefixes tab > *DXVK / VKD3D* | `q4wine-ctl component ...` |
 | Prefix snapshots (tar.zst), atomic restore | Prefixes tab > *Snapshots* | `q4wine-ctl snapshot ...` |

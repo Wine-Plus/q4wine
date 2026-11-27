@@ -8,6 +8,7 @@
 #include <QAction>
 #include <QComboBox>
 #include <QDateTime>
+#include <QHash>
 #include <QDialogButtonBox>
 #include <QHeaderView>
 #include <QLabel>
@@ -147,6 +148,7 @@ void RunnersDialog::refreshRepository() {
   connect(task_, &BackgroundTask::finished, this, [this, fresh](bool ok, const QString &) {
     if (ok) {
       repo_ = *fresh;
+      for (const QString &w : repo_.warnings()) panel_->appendLog(tr("Warning: %1").arg(w));
       populate();
     }
   }, Qt::SingleShotConnection);
@@ -185,14 +187,34 @@ void RunnersDialog::populate() {
     if (r.name == keep) reselect = item;
   }
 
-  auto *available = new QTreeWidgetItem(
-      tree_, {repo_.isLoaded() ? tr("Available (%1)").arg(repo_.activeSource().isLocalFile()
-                                                                ? tr("local")
-                                                                : repo_.activeSource().host())
-                               : tr("Available (repository not loaded)")});
-  available->setFirstColumnSpanned(true);
-  available->setFont(0, bold);
-  int count = 0;
+  // One group per repository; extra repositories (your own builds) first.
+  auto sourceLabel = [this](const QUrl &u) {
+    if (!u.isValid()) return tr("repository");
+    if (u.isLocalFile()) return tr("local: %1").arg(u.toLocalFile());
+    const QStringList parts = u.path().split('/', Qt::SkipEmptyParts);
+    if (u.host() == "raw.githubusercontent.com" && parts.size() >= 2)
+      return QStringLiteral("github: %1/%2").arg(parts[0], parts[1]);
+    return u.host();
+  };
+  QList<QUrl> order = q4w::ComponentRepository::extraSources();
+  QHash<QString, QPair<QTreeWidgetItem *, int>> groups;
+  auto groupFor = [&](const QUrl &source) {
+    const QString key = source.toString();
+    if (!groups.contains(key)) {
+      auto *g = new QTreeWidgetItem(tree_, {tr("Available (%1)").arg(sourceLabel(source))});
+      g->setFirstColumnSpanned(true);
+      g->setFont(0, bold);
+      groups.insert(key, {g, 0});
+    }
+    return key;
+  };
+  if (repo_.isLoaded()) {
+    for (const QUrl &u : order) groupFor(u);  // keep extras on top, even if empty
+  } else {
+    auto *none = new QTreeWidgetItem(tree_, {tr("Available (repository not loaded)")});
+    none->setFirstColumnSpanned(true);
+    none->setFont(0, bold);
+  }
   for (const q4w::ComponentInfo &c : repo_.components("runners", type)) {
     if (channel != "all" && c.channel != channel) continue;
     if (!filter.isEmpty() && !c.name.contains(filter, Qt::CaseInsensitive)) continue;
@@ -200,15 +222,18 @@ void RunnersDialog::populate() {
         ? QDateTime::fromSecsSinceEpoch(c.date).date().toString(Qt::ISODate)
         : QString();
     const bool have = rm.isInstalled(c.name);
-    auto *item = new QTreeWidgetItem(available, {c.name, c.subCategory, c.channel, date,
-                                                 have ? tr("installed") : QString()});
+    auto &group = groups[groupFor(c.source)];
+    auto *item = new QTreeWidgetItem(group.first, {c.name, c.subCategory, c.channel, date,
+                                                   have ? tr("installed") : QString()});
     item->setData(0, RoleKind, KindAvailable);
     item->setData(0, RoleName, c.name);
+    item->setToolTip(ColName, c.source.toString());
     if (have) item->setForeground(ColName, palette().color(QPalette::Disabled, QPalette::Text));
     if (c.name == keep) reselect = item;
-    ++count;
+    ++group.second;
   }
-  available->setText(0, available->text(0) + " - " + tr("%n build(s)", "", count));
+  for (const auto &g : std::as_const(groups))
+    g.first->setText(0, g.first->text(0) + " - " + tr("%n build(s)", "", g.second));
   tree_->expandAll();
   if (reselect) tree_->setCurrentItem(reselect);
   updateActions();
