@@ -9,6 +9,7 @@
 #include <QFileInfo>
 
 #include "backend/database.h"
+#include "backend/recipes.h"
 #include "backend/runner.h"
 #include "backend/winetool.h"
 #include "ctl.h"
@@ -132,6 +133,29 @@ int prefixWinver(const Args &a) {
   return r.ok() ? 0 : fail("winecfg -v " + version + ": " + r.describe());
 }
 
+int prefixLauncher(const Args &a) {
+  const QString prefixName = a.at(0), name = a.at(1), exe = a.at(2);
+  if (prefixName.isEmpty() || name.isEmpty() || exe.isEmpty())
+    return fail("usage: q4wine-ctl prefix launcher PREFIX NAME EXE [--folder F] [--args A] [--description D]");
+  if (q4w::Result r = q4w::Database::ensureOpen(); !r) return fail(r.error);
+  const auto rec = q4w::Database::prefix(prefixName);
+  if (!rec) return fail(QString("unknown prefix '%1'").arg(prefixName));
+  // EXE is a Windows path (C:\...) inside the prefix or a Unix path.
+  const bool windowsPath = exe.size() > 2 && exe[1] == ':';
+  const QString unixPath = windowsPath ? q4w::Recipes::toUnixPath(rec->path, exe) : exe;
+  const QFileInfo fi(unixPath);
+  if (unixPath.isEmpty() || !fi.isFile()) return fail(QString("%1 does not exist").arg(exe));
+  const QString folder = a.value("folder", "Programs");
+  if (q4w::Result r = q4w::Database::addLauncher(prefixName, folder, name, fi.absoluteFilePath(),
+                                                 a.value("args"), fi.absolutePath(),
+                                                 a.value("description"));
+      !r)
+    return fail(r.error);
+  out() << "Added launcher " << prefixName << "/" << folder << "/" << name << " -> "
+        << fi.absoluteFilePath() << Qt::endl;
+  return 0;
+}
+
 }  // namespace
 
 void registerPrefixCommands() {
@@ -146,6 +170,10 @@ void registerPrefixCommands() {
        "Stop all Wine processes of a prefix", {"path", "runner"}, prefixKill});
   add({"prefix", "winver", "prefix winver PREFIX [win10|win7|winxp|...]",
        "Show or set the Windows version", {"path", "runner"}, prefixWinver});
+  add({"prefix", "launcher",
+       "prefix launcher PREFIX NAME EXE [--folder F] [--args A] [--description D]",
+       "Add a program launcher (EXE as C:\\... or Unix path) to a prefix folder",
+       {"folder", "args", "description"}, prefixLauncher});
 }
 
 }  // namespace ctl
