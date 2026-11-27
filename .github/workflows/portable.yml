@@ -28,7 +28,8 @@ jobs:
         with:
           fetch-depth: 0    # git describe for the version
 
-      # Build tools, the development files of the system libraries linked
+      # icoutils: configure checks for wrestool/icotool (icon extraction uses
+      # the user's installed copy at runtime). Build tools, the development files of the system libraries linked
       # dynamically (zlib, xz, zstd, bzip2), and the runtime-only libraries the
       # deploy script copies into the bundle (Qt 6 needs libxcb-cursor and the
       # xcb-util family, which many distributions do not install by default).
@@ -39,6 +40,7 @@ jobs:
             build-essential cmake ninja-build pkg-config \
             libgl1-mesa-dev libglx-dev libopengl-dev \
             zlib1g-dev liblzma-dev libzstd-dev libbz2-dev \
+            icoutils \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-render-util0 libxcb-util1 libxcb-xkb1 \
             libxkbcommon0 libxkbcommon-x11-0
