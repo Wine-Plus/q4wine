@@ -31,7 +31,7 @@ PrefixSettings::PrefixSettings(QString prefix_name, QWidget *parent,
 #ifdef RELEASE
   libq4wine.setFileName(_CORELIB_PATH_);
 #else
-  libq4wine.setFileName("../q4wine-lib/libq4wine-core");
+  libq4wine.setFileName(QString("%1/q4wine-lib/libq4wine-core").arg(QString::fromUtf8(APP_BUILD)));
 #endif
   if (!libq4wine.load()) {
     libq4wine.load();
@@ -132,7 +132,7 @@ PrefixSettings::PrefixSettings(QString prefix_name, QWidget *parent,
   connect(cmdClnWineLibs, SIGNAL(clicked()), this,
           SLOT(cmdClnWineLibs_Click()));
 
-  connect(comboVersionList, SIGNAL(currentIndexChanged(const QString)), this,
+  connect(comboVersionList, SIGNAL(currentTextChanged(QString)), this,
           SLOT(comboVersionList_Change(const QString)));
   connect(comboTemplatesList, SIGNAL(currentIndexChanged(const int)), this,
           SLOT(comboTemplatesList_Change(int)));
@@ -164,7 +164,7 @@ PrefixSettings::PrefixSettings(QWidget *parent, Qt::WindowFlags f)
 #ifdef RELEASE
   libq4wine.setFileName(_CORELIB_PATH_);
 #else
-  libq4wine.setFileName("../q4wine-lib/libq4wine-core");
+  libq4wine.setFileName(QString("%1/q4wine-lib/libq4wine-core").arg(QString::fromUtf8(APP_BUILD)));
 #endif
 
   if (!libq4wine.load()) {
@@ -200,7 +200,7 @@ PrefixSettings::PrefixSettings(QWidget *parent, Qt::WindowFlags f)
   connect(txtPrefixName, SIGNAL(textChanged(QString)), this,
           SLOT(setDefPath(QString)));
 
-  connect(comboVersionList, SIGNAL(currentIndexChanged(const QString)), this,
+  connect(comboVersionList, SIGNAL(currentTextChanged(QString)), this,
           SLOT(comboVersionList_Change(const QString)));
   connect(comboTemplatesList, SIGNAL(currentIndexChanged(const int)), this,
           SLOT(comboTemplatesList_Change(int)));
