@@ -6,6 +6,14 @@ Q4Wine is a Qt GUI for Wine that helps manage Wine prefixes and installed applic
 
 # Changelog
 
+## Q4Wine-Plus 2.0.3
+
+Changed:
+
+- The first startup wizard, About and `--version` name the Q4Wine-Plus
+  maintainer above the original Q4Wine credits, and the wizard sends bug
+  reports to the Q4Wine-Plus issue tracker instead of the original author.
+
 ## Q4Wine-Plus 2.0.2
 
 Added:
