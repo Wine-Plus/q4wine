@@ -56,9 +56,10 @@ struct ComponentManifest {
  * `sources` are alternatives: the first one that works is used.
  *
  * Extra repositories (e.g. your own Wine builds) are loaded in addition and
- * merged into the index; each entry remembers where it came from. They are
- * listed one URL per line in <config>/repositories (see addExtraSource())
- * and in Q4WINE_EXTRA_REPOS (whitespace separated).
+ * merged into the index; each entry remembers where it came from. The
+ * Wine-Plus repository is always one of them (unless Q4WINE_NO_WINE_PLUS=1);
+ * others are listed one URL per line in <config>/repositories (see
+ * addExtraSource()) and in Q4WINE_EXTRA_REPOS (whitespace separated).
  *
  * Successful fetches are cached and used when offline.
  */
@@ -71,6 +72,9 @@ class ComponentRepository {
                                const QList<QUrl> &extraSources = {});
 
   static QList<QUrl> defaultSources();
+  //! The Wine-Plus runner repository, loaded as a built-in extra repository.
+  static QUrl winePlusSource();
+  static bool winePlusEnabled();
 
   //! Extra repositories from the config file and Q4WINE_EXTRA_REPOS.
   static QList<QUrl> extraSources();
@@ -86,6 +90,9 @@ class ComponentRepository {
   QList<ComponentInfo> components(const QString &category,
                                   const QString &subCategory = QString()) const;
   std::optional<ComponentInfo> find(const QString &name) const;
+  //! The newest stable Wine-Plus runner in the loaded index: what Q4Wine
+  //! offers to install when it is set up.
+  std::optional<ComponentInfo> recommendedRunner() const;
   std::optional<ComponentManifest> manifest(const ComponentInfo &info,
                                             QString *error = nullptr,
                                             bool offline = false) const;

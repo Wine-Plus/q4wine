@@ -79,8 +79,19 @@ QList<QUrl> ComponentRepository::configuredExtraSources() {
   return out;
 }
 
+QUrl ComponentRepository::winePlusSource() {
+  return QUrl(QStringLiteral("https://raw.githubusercontent.com/Wine-Plus/wine/repo/"));
+}
+
+bool ComponentRepository::winePlusEnabled() {
+  return qEnvironmentVariable("Q4WINE_NO_WINE_PLUS") != QLatin1String("1");
+}
+
 QList<QUrl> ComponentRepository::extraSources() {
-  QList<QUrl> out = configuredExtraSources();
+  QList<QUrl> out;
+  if (winePlusEnabled()) out << winePlusSource();
+  for (const QUrl &url : configuredExtraSources())
+    if (!out.contains(url)) out << url;
   const QStringList env = qEnvironmentVariable("Q4WINE_EXTRA_REPOS")
                               .split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
   for (const QString &e : env) {
@@ -111,6 +122,9 @@ Result ComponentRepository::addExtraSource(const QUrl &url) {
 }
 
 Result ComponentRepository::removeExtraSource(const QUrl &url) {
+  if (withSlash(url) == winePlusSource() && !configuredExtraSources().contains(winePlusSource()))
+    return Result::failure(QStringLiteral("%1 is built in; set Q4WINE_NO_WINE_PLUS=1 to disable it")
+                               .arg(url.toString()));
   QList<QUrl> list = configuredExtraSources();
   if (!list.removeAll(url) && !list.removeAll(withSlash(url)))
     return Result::failure(QStringLiteral("%1 is not configured").arg(url.toString()));
@@ -299,6 +313,14 @@ QList<ComponentInfo> ComponentRepository::components(const QString &category,
 std::optional<ComponentInfo> ComponentRepository::find(const QString &name) const {
   for (const ComponentInfo &c : index_)
     if (c.name == name) return c;
+  return std::nullopt;
+}
+
+std::optional<ComponentInfo> ComponentRepository::recommendedRunner() const {
+  // The index is sorted newest first.
+  for (const ComponentInfo &c : index_)
+    if (c.category == "runners" && c.channel == "stable" && c.source == winePlusSource())
+      return c;
   return std::nullopt;
 }
 

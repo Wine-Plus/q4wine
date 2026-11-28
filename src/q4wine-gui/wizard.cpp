@@ -109,9 +109,24 @@ Wizard::Wizard(int WizardType, QString var1, QWidget *parent, Qt::WindowFlags f)
 
       cmdGetConsoleBin->installEventFilter(this);
 
-      txtWineBin->setText(CoreLib->getWhichOut("wine"));
-      txtWineServerBin->setText(CoreLib->getWhichOut("wineserver"));
-      txtWineLoaderBin->setText(CoreLib->getWhichOut("wine"));
+      // No Wine on the system is fine: Wine-Plus can be installed from here
+      txtWineBin->setText(CoreLib->getWhichOut("wine", false));
+      txtWineServerBin->setText(CoreLib->getWhichOut("wineserver", false));
+      txtWineLoaderBin->setText(CoreLib->getWhichOut("wine", false));
+      winePlus = new WinePlusWidget(txtWineBin->text(), true, pageWinePath);
+      verticalLayout_20->insertWidget(0, winePlus);
+      connect(winePlus, &WinePlusWidget::runningChanged, this, [this](bool running) {
+        cmdNext->setEnabled(!running);
+        cmdBack->setEnabled(!running);
+        cmdCancel->setEnabled(!running);
+      });
+      connect(winePlus, &WinePlusWidget::installed, this,
+              [this](const q4w::WineRunner &runner) {
+                txtWineBin->setText(runner.wine);
+                txtWineServerBin->setText(runner.wineserver);
+                txtWineLoaderBin->setText(runner.wine);
+                winePlusRunner = runner;
+              });
       txtTarBin->setText(CoreLib->getWhichOut("tar"));
       txtMountBin->setText(CoreLib->getWhichOut("mount"));
       txtUmountBin->setText(CoreLib->getWhichOut("umount"));
@@ -341,6 +356,13 @@ void Wizard::nextWizardPage() {
     case 1:
       switch (Page) {
         case 3:
+          if (txtWineBin->text().isEmpty()) {
+            QMessageBox::information(
+                this, tr("No Wine"),
+                tr("Q4Wine needs Wine to run Windows programs. Press <b>Download and "
+                   "install Wine-Plus</b>, or choose the Wine binaries below."));
+            return;
+          }
           if (!checkEntry(txtWineBin->text(), "wine")) return;
           if (!checkEntry(txtWineServerBin->text(), "wine server")) return;
           if (!checkEntry(txtWineLoaderBin->text(), "wine loader")) return;
@@ -385,6 +407,10 @@ void Wizard::nextWizardPage() {
           vers.wine_exec_ = txtWineBin->text();
           vers.wine_loader_ = txtWineLoaderBin->text();
           vers.wine_server_ = txtWineServerBin->text();
+          if (winePlusRunner.isValid() && vers.wine_exec_ == winePlusRunner.wine) {
+            vers.wine_dllpath32_ = winePlusRunner.dllPath32;
+            vers.wine_dllpath64_ = winePlusRunner.dllPath64;
+          }
           vers.save();
           settings.beginGroup("system");
           settings.setValue("tar", txtTarBin->text());

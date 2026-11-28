@@ -39,6 +39,8 @@
 
 #include "db.h"
 #include "mainwindow.h"
+#include "q4wine-gui/manager/winepluswidget.h"
+#include "src/core/database/versions.h"
 #include "singleapplication.h"
 #include "stdio.h"
 
@@ -232,6 +234,22 @@ int main(int argc, char *argv[]) {
               "delete broken Q4Wine configuration files."
            << Qt::endl;
       return -1;
+    }
+  }
+
+  {
+    // Configured before, but the default Wine is gone (or was never there):
+    // offer to fetch Wine-Plus instead of failing on every program start.
+    Version def;
+    def.name_ = "Default";
+    if (def.load() && !QFileInfo(def.wine_exec_).isExecutable()) {
+      installWinePlusAsDefault(
+          nullptr,
+          QObject::tr("<p>The default Wine (<tt>%1</tt>) is not installed, so Windows "
+                      "programs can't run.</p><p>Install Wine-Plus and use it as the default "
+                      "Wine? You can also close this and choose a Wine build in "
+                      "<i>Manage Wine runners</i>.</p>")
+              .arg(def.wine_exec_.isEmpty() ? QObject::tr("none") : def.wine_exec_.toHtmlEscaped()));
     }
   }
 

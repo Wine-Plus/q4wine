@@ -1,6 +1,10 @@
 #include "backend/componentrepository.h"
 #include "testutil.h"
 
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+
 using namespace testutil;
 
 class TestRepository : public QObject {
@@ -143,10 +147,38 @@ class TestRepository : public QObject {
     QVERIFY(!q4w::ComponentRepository::addExtraSource(QUrl("ftp://x/")).ok);
     QCOMPARE(q4w::ComponentRepository::configuredExtraSources(), QList<QUrl>{url});
     qputenv("Q4WINE_EXTRA_REPOS", "file:///tmp/a/ file:///tmp/b/");
+    // Wine-Plus is built in and comes first
+    const QList<QUrl> all = q4w::ComponentRepository::extraSources();
+    QCOMPARE(all.size(), 4);
+    QCOMPARE(all.first(), q4w::ComponentRepository::winePlusSource());
+    QVERIFY(!q4w::ComponentRepository::removeExtraSource(all.first()).ok);
+    qputenv("Q4WINE_NO_WINE_PLUS", "1");
     QCOMPARE(q4w::ComponentRepository::extraSources().size(), 3);
+    qunsetenv("Q4WINE_NO_WINE_PLUS");
     QVERIFY(q4w::ComponentRepository::removeExtraSource(url).ok);
     QVERIFY(q4w::ComponentRepository::configuredExtraSources().isEmpty());
     qunsetenv("Q4WINE_EXTRA_REPOS");
+  }
+
+  void recommendedRunner() {
+    // Offline from a seeded cache: <cache>/<sha256(url)[:16]>/index.yml
+    const QUrl plus = q4w::ComponentRepository::winePlusSource();
+    const QString cache = sandbox.path("rc-plus");
+    const QString key = QString::fromLatin1(
+        QCryptographicHash::hash(plus.toEncoded(), QCryptographicHash::Sha256).toHex().left(16));
+    QVERIFY(QDir().mkpath(cache + "/" + key));
+    QFile f(cache + "/" + key + "/index.yml");
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("wine-plus-11.21-amd64: {Category: runners, Sub-category: wine, Channel: stable, Date: '100'}\n"
+            "wine-plus-11.22-amd64: {Category: runners, Sub-category: wine, Channel: stable, Date: '200'}\n"
+            "wine-plus-12.0-rc1-amd64: {Category: runners, Sub-category: wine, Channel: rc, Date: '300'}\n");
+    f.close();
+    q4w::ComponentRepository repo(QList<QUrl>{}, cache, {plus});
+    QVERIFY(!repo.recommendedRunner());  // nothing loaded yet
+    QVERIFY(repo.refresh(true).ok);
+    const auto rec = repo.recommendedRunner();
+    QVERIFY(rec);
+    QCOMPARE(rec->name, QString("wine-plus-11.22-amd64"));  // newest stable
   }
 };
 

@@ -61,16 +61,21 @@ int runnerAvailable(const Args &a) {
 }
 
 int runnerInstall(const Args &a) {
-  const QString name = a.at(0);
-  if (name.isEmpty()) return fail("usage: q4wine-ctl runner install NAME");
+  QString name = a.at(0);
+  if (name.isEmpty()) return fail("usage: q4wine-ctl runner install NAME|wine-plus");
   q4w::ComponentRepository repo;
   if (q4w::Result r = repo.refresh(a.has("offline")); !r) return fail(r.error);
-  const auto info = repo.find(name);
+  // "wine-plus" stands for the newest stable Wine-Plus build
+  const auto info = name == "wine-plus" ? repo.recommendedRunner() : repo.find(name);
   if (!info) return fail(QString("'%1' is not in the components repository").arg(name));
+  name = info->name;
   q4w::RunnerManager rm;
   q4w::Downloader dl;
-  if (q4w::Result r = rm.install(repo, *info, dl, consoleTask(a.has("quiet"))); !r)
+  if (rm.isInstalled(name)) {
+    out() << name << " is already installed" << Qt::endl;
+  } else if (q4w::Result r = rm.install(repo, *info, dl, consoleTask(a.has("quiet"))); !r) {
     return fail(r.error);
+  }
   if (!a.has("no-register")) {
     if (q4w::Result db = q4w::Database::ensureOpen(); !db) {
       err() << "note: not registered as a Q4Wine version: " << db.error << Qt::endl;
@@ -78,6 +83,13 @@ int runnerInstall(const Args &a) {
       QString error;
       if (q4w::Database::registerRunner(*runner, &error) < 0) return fail(error);
       out() << "Registered Q4Wine version '" << name << "'" << Qt::endl;
+      if (a.has("default")) {
+        // The Default version is what new prefixes and the Default prefix use
+        q4w::WineRunner def = *runner;
+        def.name = QStringLiteral("Default");
+        if (q4w::Database::registerRunner(def, &error) < 0) return fail(error);
+        out() << "Default Wine is now " << name << Qt::endl;
+      }
     }
   }
   return 0;
@@ -116,8 +128,12 @@ int repoList(const Args &) {
   for (const QUrl &u : q4w::ComponentRepository::defaultSources())
     out() << "builtin\t" << u.toString() << Qt::endl;
   const QList<QUrl> configured = q4w::ComponentRepository::configuredExtraSources();
-  for (const QUrl &u : q4w::ComponentRepository::extraSources())
-    out() << (configured.contains(u) ? "extra" : "env") << "\t" << u.toString() << Qt::endl;
+  for (const QUrl &u : q4w::ComponentRepository::extraSources()) {
+    const char *kind = configured.contains(u)                           ? "extra"
+                       : u == q4w::ComponentRepository::winePlusSource() ? "builtin"
+                                                                         : "env";
+    out() << kind << "\t" << u.toString() << Qt::endl;
+  }
   return 0;
 }
 
@@ -152,8 +168,9 @@ void registerRunnerCommands() {
        "runner available [FILTER] [--type wine|proton] [--channel stable|rc|unstable|all] "
        "[--limit N] [--offline]",
        "Runners in the components repository", {"type", "channel", "limit"}, runnerAvailable});
-  add({"runner", "install", "runner install NAME [--no-register] [--offline] [--quiet]",
-       "Download, verify and install a runner, then register it as a Q4Wine version",
+  add({"runner", "install", "runner install NAME|wine-plus [--default] [--no-register] [--offline] [--quiet]",
+       "Download, verify and install a runner, then register it as a Q4Wine version. "
+       "'wine-plus' installs the newest stable Wine-Plus; --default also makes it the Default Wine",
        {}, runnerInstall});
   add({"runner", "remove", "runner remove NAME",
        "Remove a managed runner (refused while a prefix uses it)", {}, runnerRemove});

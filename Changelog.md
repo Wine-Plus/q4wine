@@ -6,6 +6,20 @@ Q4Wine is a Qt GUI for Wine that helps manage Wine prefixes and installed applic
 
 # Changelog
 
+## Unreleased
+
+Added:
+
+- Wine-Plus out of the box: Q4Wine-Plus no longer needs a system Wine. The
+  first startup wizard offers to download and install the newest stable
+  [Wine-Plus](https://github.com/Wine-Plus/wine) and uses it as the default
+  Wine. When the default Wine of an existing setup is missing, Q4Wine-Plus
+  offers the same at start.
+- The Wine-Plus runner repository is built in (`Q4WINE_NO_WINE_PLUS=1` hides it).
+- `q4wine-ctl runner install wine-plus [--default]` installs the newest stable
+  Wine-Plus and optionally makes it the Default Wine; installing a runner that
+  is already installed is no longer an error.
+
 ## Q4Wine-Plus 2.0.0
 
 First release of Q4Wine-Plus, based on Q4Wine 1.4.2. All existing Q4Wine

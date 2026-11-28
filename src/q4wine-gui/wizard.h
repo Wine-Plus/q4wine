@@ -41,6 +41,7 @@
 #endif
 
 #include "q4wine-lib.h"
+#include "q4wine-gui/manager/winepluswidget.h"
 
 /*!
  * \class Wizard
@@ -88,6 +89,9 @@ class Wizard : public QDialog, public Ui::Wizard {
   void updateScena();
 
   int Scena, Page, TotalPage;
+
+  WinePlusWidget *winePlus = nullptr;
+  q4w::WineRunner winePlusRunner;
 
   //! \brief Function for checking user selected elements.
   bool checkEntry(QString fileName, QString info, bool isFile = true);

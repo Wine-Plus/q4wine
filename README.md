@@ -6,8 +6,10 @@ version of [Q4Wine](https://github.com/brezerk/q4wine) 1.4.2 and keeps its
 compact, power-user interface; existing Q4Wine settings and prefixes keep
 working.
 
-It works with any Wine, and pairs well with [Wine-Plus](https://github.com/Wine-Plus/wine),
-a Wine build with fixes for applications that don't run on upstream Wine.
+It works with any Wine, and comes with [Wine-Plus](https://github.com/Wine-Plus/wine),
+a Wine build with fixes for applications that don't run on upstream Wine:
+install Q4Wine-Plus, and on first start it downloads Wine-Plus for you. No
+system Wine package is needed.
 
 Q4Wine-Plus is developed with the help of an AI coding assistant (Claude, by
 Anthropic). It is not affiliated with the original Q4Wine project or with WineHQ.
@@ -21,7 +23,8 @@ versions, prefix and drive settings, ISO mounting, icon extraction — plus:
 | Feature | GUI | Command line |
 |---|---|---|
 | Download, verify and install Wine builds (Kron4ek, Soda, Caffe, GE-Proton, ...) from the Bottles components repository; installed builds become Wine versions you can pick per prefix | *Prefixes > Manage Wine runners* | `q4wine-ctl runner` |
-| Your own runner repositories next to the Bottles one (e.g. Wine-Plus) | Runners dialog | `q4wine-ctl repo` |
+| One-click Wine-Plus install on first start, or whenever the default Wine is missing | First startup wizard | `q4wine-ctl runner install wine-plus --default` |
+| Your own runner repositories next to the Bottles and Wine-Plus ones | Runners dialog | `q4wine-ctl repo` |
 | Unattended winetricks installs with progress, log and an optional snapshot first | *Prefixes > Dependencies* | `q4wine-ctl deps` |
 | DXVK and VKD3D-Proton per prefix; disabling restores the original DLLs | *Prefixes > DXVK / VKD3D* | `q4wine-ctl component` |
 | Prefix snapshots (tar.zst) with atomic restore | *Prefixes > Snapshots* | `q4wine-ctl snapshot` |
@@ -44,13 +47,17 @@ Debian 12, Fedora 36, openSUSE Tumbleweed and newer):
    `q4wine-ctl` commands to `~/.local/bin` (no root needed;
    `sudo ./install.sh --system` for all users, `--uninstall` to remove).
 
-Qt and all other libraries are included. Wine is not: use your
-distribution's Wine, or install a runner in Q4Wine-Plus. For Wine-Plus:
+Qt and all other libraries are included. Wine doesn't need to be installed
+either: the first startup wizard offers to download
+[Wine-Plus](https://github.com/Wine-Plus/wine) (about a minute) and uses it as
+the default Wine. You can also keep your distribution's Wine, or add other
+builds later in *Prefixes > Manage Wine runners*. From the command line:
 
 ```sh
-q4wine-ctl repo add https://raw.githubusercontent.com/Wine-Plus/wine/repo/
-q4wine-ctl runner install wine-plus-11.22-amd64
+q4wine-ctl runner install wine-plus --default   # newest stable Wine-Plus
 ```
+
+The Wine-Plus repository is built in; set `Q4WINE_NO_WINE_PLUS=1` to hide it.
 
 Optional tools Q4Wine-Plus uses when installed: `winetricks` (and
 `cabextract`, `unzip`) for dependencies, `icoutils` for program icons,
