@@ -45,6 +45,9 @@ RunnersDialog::RunnersDialog(QWidget *parent) : QDialog(parent) {
   bar->addSeparator();
   installAction_ = bar->addAction(QIcon::fromTheme("download"), tr("Install"), this,
                                   &RunnersDialog::install);
+  updateAction_ = bar->addAction(QIcon::fromTheme("system-software-update"), tr("Update"), this,
+                                 &RunnersDialog::updateSelected);
+  updateAction_->setToolTip(tr("Replace the selected runner with the repository's current build"));
   removeAction_ = bar->addAction(QIcon::fromTheme("edit-delete"), tr("Remove"), this,
                                  &RunnersDialog::remove);
   registerAction_ = bar->addAction(QIcon::fromTheme("list-add"),
@@ -80,9 +83,10 @@ RunnersDialog::RunnersDialog(QWidget *parent) : QDialog(parent) {
     tree_->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
 
   auto *hint = new QLabel(
-      tr("Builds come from the Bottles components repository (Kron4ek, Soda, Caffe, GE...). "
-         "Installed runners are registered as Wine versions and can be selected in the "
-         "prefix settings."),
+      tr("Builds come from the Wine-Plus repository and the Bottles components repository "
+         "(Kron4ek, Soda, Caffe, GE...). Installed runners are registered as Wine versions and "
+         "can be selected in the prefix settings. Update replaces a runner with a newer build "
+         "of the same name; prefixes using it keep working."),
       this);
   hint->setWordWrap(true);
   hint->setEnabled(false);
@@ -140,20 +144,45 @@ void RunnersDialog::updateActions() {
   installAction_->setEnabled(!busy && kind == KindAvailable);
   removeAction_->setEnabled(!busy && kind == KindInstalled && managed);
   registerAction_->setEnabled(!busy && kind == KindInstalled && managed);
+  using State = q4w::RunnerManager::UpdateState;
+  const int state = item ? updates_.value(item->data(0, RoleName).toString(), int(State::NotListed))
+                         : int(State::NotListed);
+  updateAction_->setText(state == int(State::Unknown) ? tr("Reinstall") : tr("Update"));
+  updateAction_->setToolTip(
+      state == int(State::Available)
+          ? tr("Update: the repository has a newer build of this runner")
+      : state == int(State::Unknown)
+          ? tr("Reinstall: replace this runner with the repository's current build (installed "
+               "by an older version, so updates can't be detected)")
+          : tr("Update: replace a runner with a newer build of the same name"));
+  updateAction_->setEnabled(!busy && kind == KindInstalled && managed &&
+                            (state == int(State::Available) || state == int(State::Unknown)));
 }
 
 void RunnersDialog::refreshRepository() {
   if (task_->isRunning()) return;
   auto fresh = std::make_shared<q4w::ComponentRepository>();
-  connect(task_, &BackgroundTask::finished, this, [this, fresh](bool ok, const QString &) {
+  auto states = std::make_shared<QHash<QString, int>>();
+  connect(task_, &BackgroundTask::finished, this, [this, fresh, states](bool ok, const QString &) {
     if (ok) {
       repo_ = *fresh;
+      updates_ = *states;
       for (const QString &w : repo_.warnings()) panel_->appendLog(tr("Warning: %1").arg(w));
+      int available = 0;
+      for (int st : std::as_const(updates_))
+        if (st == int(q4w::RunnerManager::UpdateState::Available)) ++available;
+      if (available) panel_->setStatus(tr("%n runner update(s) available", "", available));
       populate();
     }
   }, Qt::SingleShotConnection);
-  task_->start(tr("Loading the components repository..."),
-               [fresh](const q4w::Task &) { return fresh->refresh(); });
+  task_->start(tr("Loading the components repository..."), [fresh, states](const q4w::Task &) {
+    if (q4w::Result r = fresh->refresh(); !r) return r;
+    // Rebuilt runners keep their name: compare the installed build with the listed one
+    q4w::RunnerManager rm;
+    for (const q4w::WineRunner &r : rm.installed())
+      if (r.kind == q4w::WineRunner::Kind::Managed) (*states)[r.name] = int(rm.updateState(*fresh, r.name));
+    return q4w::Result::success();
+  });
   updateActions();
 }
 
@@ -179,8 +208,17 @@ void RunnersDialog::populate() {
           r.kind == q4w::WineRunner::Kind::System ? QStringLiteral("Default") : r.name);
       if (!users.isEmpty()) status << tr("used by %1").arg(users.join(", "));
     }
+    const bool hasUpdate =
+        updates_.value(r.name, -1) == int(q4w::RunnerManager::UpdateState::Available);
+    if (hasUpdate) status.prepend(tr("update available"));
     auto *item = new QTreeWidgetItem(installed, {r.name, r.proton ? "proton" : "wine",
                                                  r.kindName(), QString(), status.join("; ")});
+    if (hasUpdate) {
+      QFont f = item->font(ColStatus);
+      f.setBold(true);
+      item->setFont(ColStatus, f);
+      item->setIcon(ColName, QIcon::fromTheme("system-software-update"));
+    }
     item->setToolTip(ColName, r.wine);
     item->setData(0, RoleKind, KindInstalled);
     item->setData(0, RoleName, r.name);
@@ -274,6 +312,51 @@ void RunnersDialog::install() {
     q4w::RunnerManager mgr;
     q4w::Downloader dl;
     return mgr.install(repo, component, dl, t);
+  });
+  updateActions();
+}
+
+void RunnersDialog::updateSelected() {
+  if (task_->isRunning()) return;
+  QTreeWidgetItem *item = selected();
+  if (!item || item->data(0, RoleKind).toInt() != KindInstalled) return;
+  const QString name = item->data(0, RoleName).toString();
+  const auto info = repo_.find(name);
+  if (!info) return;
+  using State = q4w::RunnerManager::UpdateState;
+  const bool unknown = updates_.value(name) == int(State::Unknown);
+  QStringList users;
+  if (q4w::Database::ensureOpen().ok) users = q4w::Database::prefixesUsingVersion(name);
+  QString text = unknown
+      ? tr("<p>Q4Wine-Plus doesn't know which build of <b>%1</b> is installed (it was installed "
+           "by an older version). Reinstall it from the repository?</p>").arg(name)
+      : tr("<p>The repository has a newer build of <b>%1</b>. Replace the installed one?</p>").arg(name);
+  if (!users.isEmpty())
+    text += tr("<p>Used by: %1. These prefixes keep working with the new build; close programs "
+               "running in them first.</p>").arg(users.join(", ").toHtmlEscaped());
+  if (QMessageBox::question(this, unknown ? tr("Reinstall runner") : tr("Update runner"), text) !=
+      QMessageBox::Yes)
+    return;
+
+  const q4w::ComponentRepository repo = repo_;
+  const q4w::ComponentInfo component = *info;
+  connect(task_, &BackgroundTask::finished, this, [this, name](bool ok, const QString &) {
+    if (ok) {
+      updates_[name] = int(q4w::RunnerManager::UpdateState::UpToDate);
+      // Same paths, but keep the version row in sync anyway
+      q4w::RunnerManager mgr;
+      if (auto runner = mgr.findInstalled(name); runner && q4w::Database::ensureOpen().ok) {
+        QString error;
+        if (q4w::Database::registerRunner(*runner, &error) >= 0) versionsChanged_ = true;
+      }
+      panel_->setStatus(tr("%1 is up to date.").arg(name));
+    }
+    populate();
+  }, Qt::SingleShotConnection);
+  task_->start(tr("Updating %1...").arg(name), [repo, component](const q4w::Task &t) {
+    q4w::RunnerManager mgr;
+    q4w::Downloader dl;
+    return mgr.update(repo, component, dl, t);
   });
   updateActions();
 }

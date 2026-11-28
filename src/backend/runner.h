@@ -66,9 +66,30 @@ class RunnerManager {
 
   Result install(const ComponentRepository &repo, const ComponentInfo &info,
                  const Downloader &downloader, const Task &task = {}) const;
+
+  /*! Replace an installed runner with the repository's current build of the
+   *  same name (e.g. a rebuild with new fixes). The new build is unpacked
+   *  first and swapped in, so the old one stays if anything fails. Paths
+   *  don't change, so prefixes and versions keep working. */
+  Result update(const ComponentRepository &repo, const ComponentInfo &info,
+                const Downloader &downloader, const Task &task = {}) const;
+
+  enum class UpdateState {
+    UpToDate,   //!< the repository has the build that is installed
+    Available,  //!< the repository has a different build of this name
+    Unknown,    //!< installed before builds were recorded; can be reinstalled
+    NotListed,  //!< not a managed runner, or not in the repository
+  };
+  //! Compares the installed build with the repository's (fetches its manifest).
+  UpdateState updateState(const ComponentRepository &repo, const QString &name,
+                          QString *error = nullptr) const;
+  //! Checksum of the installed archive, if recorded at install time.
+  QString installedChecksum(const QString &name) const;
   Result remove(const QString &name) const;
 
  private:
+  Result installBuild(const ComponentRepository &repo, const ComponentInfo &info,
+                      const Downloader &downloader, const Task &task, bool replace) const;
   QString dir_;
 };
 

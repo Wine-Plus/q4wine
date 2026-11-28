@@ -7,6 +7,7 @@
 #define Q4WINE_GUI_RUNNERSDIALOG_H
 
 #include <QDialog>
+#include <QHash>
 
 #include "backend/componentrepository.h"
 
@@ -35,6 +36,7 @@ class RunnersDialog : public QDialog {
   void install();
   void remove();
   void registerSelected();
+  void updateSelected();
   void updateActions();
 
  private:
@@ -47,7 +49,8 @@ class RunnersDialog : public QDialog {
   QLineEdit *filter_;
   QComboBox *channel_;
   QComboBox *type_;
-  QAction *refreshAction_, *installAction_, *removeAction_, *registerAction_;
+  QAction *refreshAction_, *installAction_, *removeAction_, *registerAction_, *updateAction_;
+  QHash<QString, int> updates_;  //!< runner name -> q4w::RunnerManager::UpdateState
   q4w::ComponentRepository repo_;
   bool versionsChanged_ = false;
 };

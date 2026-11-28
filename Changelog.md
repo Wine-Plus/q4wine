@@ -6,6 +6,17 @@ Q4Wine is a Qt GUI for Wine that helps manage Wine prefixes and installed applic
 
 # Changelog
 
+## Unreleased
+
+Added:
+
+- Runner updates: *Manage Wine runners* shows "update available" when the
+  repository has a new build of an installed runner under the same name (such
+  as a Wine-Plus rebuild with new fixes), and **Update** replaces it in place;
+  prefixes using it keep working. Runners installed by earlier versions can't
+  be compared and offer **Reinstall** instead. Command line:
+  `q4wine-ctl runner update [NAME | --all]`.
+
 ## Q4Wine-Plus 2.0.3
 
 Changed:

@@ -76,6 +76,40 @@ class TestRunner : public QObject {
     QVERIFY(!rm.remove("../etc").ok);
   }
 
+  void updateReplacesRebuiltRunner() {
+    using State = q4w::RunnerManager::UpdateState;
+    const QString name = "rebuilt-wine";
+    q4w::ComponentRepository repo({makeRepo(name)}, sandbox.path("rc-up"));
+    QVERIFY(repo.refresh().ok);
+    q4w::RunnerManager rm(sandbox.path("runners-up"));
+    q4w::Downloader dl(sandbox.path("dl-up"));
+    QVERIFY(!rm.update(repo, *repo.find(name), dl).ok);  // not installed yet
+    QVERIFY(rm.install(repo, *repo.find(name), dl).ok);
+    QVERIFY(!rm.installedChecksum(name).isEmpty());
+    QCOMPARE(rm.updateState(repo, name), State::UpToDate);
+
+    // A rebuild under the same name: different archive, new checksum
+    writeFile(sandbox.path("build-" + name + "/wine-src-1.0/NEW-BUILD"), "fixed");
+    makeRepo(name);
+    QVERIFY(repo.refresh().ok);
+    QCOMPARE(rm.updateState(repo, name), State::Available);
+    const q4w::Result r = rm.update(repo, *repo.find(name), dl);
+    QVERIFY2(r.ok, qPrintable(r.error));
+    QVERIFY(QFile::exists(sandbox.path("runners-up/" + name + "/NEW-BUILD")));
+    QVERIFY(rm.findInstalled(name));
+    QCOMPARE(rm.updateState(repo, name), State::UpToDate);
+    // The old build and the staging folder are gone
+    QCOMPARE(QDir(sandbox.path("runners-up")).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden),
+             QStringList{name});
+
+    // Installed by an older Q4Wine-Plus: no record, so it can only be reinstalled
+    QVERIFY(QFile::remove(sandbox.path("runners-up/" + name + "/.q4wine-build.json")));
+    QCOMPARE(rm.updateState(repo, name), State::Unknown);
+    QVERIFY(rm.update(repo, *repo.find(name), dl).ok);
+    QCOMPARE(rm.updateState(repo, name), State::UpToDate);
+    QCOMPARE(rm.updateState(repo, "not-installed"), State::NotListed);
+  }
+
   void checksumMismatchInstallsNothing() {
     q4w::ComponentRepository repo({makeRepo("bad-wine", true)}, sandbox.path("rc2"));
     QVERIFY(repo.refresh().ok);

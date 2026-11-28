@@ -20,6 +20,9 @@ trap 'rm -rf "$WORK"' EXIT
 tar -C "$WORK" -xzf "$TARBALL"
 SRC=$(ls -d "$WORK"/*/)
 VERSION=$(cat "$SRC/VERSION")
+# Test builds are <version>-<commits>-g<hash>: as <version>+<commits>.g<hash> they
+# install over <version> and are replaced by the next release
+VERSION=$(echo "$VERSION" | sed -E 's/^([0-9.]+)-([0-9]+)-g([0-9a-f]+)$/\1+\2.g\3/')
 PKG=q4wine-plus
 ROOT=$WORK/root
 OPT=$ROOT/opt/$PKG

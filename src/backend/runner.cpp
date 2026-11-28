@@ -5,6 +5,9 @@
 
 #include "backend/runner.h"
 
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QProcess>
@@ -151,16 +154,55 @@ bool RunnerManager::isInstalled(const QString &name) const {
   return validName(name) && QFileInfo(dir_ + "/" + name).isDir();
 }
 
+namespace {
+// Written into each managed runner at install time: which archive it came from
+constexpr const char *kBuildRecord = ".q4wine-build.json";
+}  // namespace
+
 Result RunnerManager::install(const ComponentRepository &repo,
                               const ComponentInfo &info,
                               const Downloader &downloader,
                               const Task &task) const {
+  return installBuild(repo, info, downloader, task, false);
+}
+
+Result RunnerManager::update(const ComponentRepository &repo, const ComponentInfo &info,
+                             const Downloader &downloader, const Task &task) const {
+  return installBuild(repo, info, downloader, task, true);
+}
+
+QString RunnerManager::installedChecksum(const QString &name) const {
+  if (!isInstalled(name)) return QString();
+  QFile f(dir_ + "/" + name + "/" + kBuildRecord);
+  if (!f.open(QIODevice::ReadOnly)) return QString();
+  return QJsonDocument::fromJson(f.readAll()).object().value("md5").toString();
+}
+
+RunnerManager::UpdateState RunnerManager::updateState(const ComponentRepository &repo,
+                                                      const QString &name,
+                                                      QString *error) const {
+  const auto info = repo.find(name);
+  if (!isInstalled(name) || !info || info->category != "runners") return UpdateState::NotListed;
+  const QString have = installedChecksum(name);
+  if (have.isEmpty()) return UpdateState::Unknown;
+  const auto manifest = repo.manifest(*info, error);
+  const auto file = manifest ? manifest->fileForHost() : std::nullopt;
+  if (!file || file->md5.isEmpty()) return UpdateState::Unknown;
+  return file->md5.compare(have, Qt::CaseInsensitive) == 0 ? UpdateState::UpToDate
+                                                           : UpdateState::Available;
+}
+
+Result RunnerManager::installBuild(const ComponentRepository &repo, const ComponentInfo &info,
+                                   const Downloader &downloader, const Task &task,
+                                   bool replace) const {
   if (info.category != "runners")
     return Result::failure(QStringLiteral("%1 is not a runner").arg(info.name));
   if (!validName(info.name))
     return Result::failure(QStringLiteral("Invalid runner name '%1'").arg(info.name));
-  if (isInstalled(info.name))
+  if (!replace && isInstalled(info.name))
     return Result::failure(QStringLiteral("Runner %1 is already installed").arg(info.name));
+  if (replace && !isInstalled(info.name))
+    return Result::failure(QStringLiteral("Runner %1 is not installed").arg(info.name));
 
   QString error;
   task.say(QStringLiteral("Fetching manifest for %1").arg(info.name));
@@ -209,13 +251,40 @@ Result RunnerManager::install(const ComponentRepository &repo,
                                           "(bin/wine and bin/wineserver)").arg(info.name));
   }
 
+  // Remember which archive this is, so a rebuild under the same name is noticed
+  {
+    QFile record(built + "/" + kBuildRecord);
+    if (record.open(QIODevice::WriteOnly | QIODevice::Truncate))
+      record.write(QJsonDocument(QJsonObject{
+                                     {"name", info.name},
+                                     {"md5", file->md5},
+                                     {"size", double(file->size)},
+                                     {"url", file->url.toString()},
+                                     {"installed", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
+                                 })
+                       .toJson());
+  }
+
   const QString target = dir_ + "/" + info.name;
+  // Updating: move the old build aside, put the new one in place, then drop the old
+  const QString old = dir_ + "/." + info.name + ".q4wine-old-" +
+                      QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+  if (replace && !QDir().rename(target, old)) {
+    cleanup();
+    return Result::failure(QStringLiteral("Cannot replace %1 (is it in use?)").arg(target));
+  }
   if (!QDir().rename(built, target)) {
+    if (replace) QDir().rename(old, target);
     cleanup();
     return Result::failure(QStringLiteral("Cannot move runner into %1").arg(target));
   }
   cleanup();
-  task.say(QStringLiteral("Installed %1 into %2").arg(info.name, target));
+  if (replace) {
+    QDir(old).removeRecursively();
+    task.say(QStringLiteral("Updated %1 in %2").arg(info.name, target));
+  } else {
+    task.say(QStringLiteral("Installed %1 into %2").arg(info.name, target));
+  }
   return Result::success();
 }
 

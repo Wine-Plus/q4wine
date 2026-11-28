@@ -95,6 +95,49 @@ int runnerInstall(const Args &a) {
   return 0;
 }
 
+int runnerUpdate(const Args &a) {
+  q4w::ComponentRepository repo;
+  if (q4w::Result r = repo.refresh(a.has("offline")); !r) return fail(r.error);
+  q4w::RunnerManager rm;
+  QStringList names;
+  if (!a.at(0).isEmpty()) {
+    names << a.at(0);
+  } else {
+    for (const q4w::WineRunner &r : rm.installed())
+      if (r.kind == q4w::WineRunner::Kind::Managed) names << r.name;
+  }
+  const bool apply = !a.at(0).isEmpty() || a.has("all");
+  int updated = 0;
+  for (const QString &name : names) {
+    QString error;
+    const auto state = rm.updateState(repo, name, &error);
+    const char *text = state == q4w::RunnerManager::UpdateState::UpToDate   ? "up to date"
+                       : state == q4w::RunnerManager::UpdateState::Available ? "update available"
+                       : state == q4w::RunnerManager::UpdateState::Unknown
+                           ? "installed build unknown (can be reinstalled)"
+                           : "not in the repositories";
+    if (!apply) {
+      out() << name << "\t" << text << Qt::endl;
+      continue;
+    }
+    // Updating one runner by name also reinstalls an unknown build; --all only updates
+    const bool go = state == q4w::RunnerManager::UpdateState::Available ||
+                    (state == q4w::RunnerManager::UpdateState::Unknown && !a.at(0).isEmpty());
+    if (!go) {
+      out() << name << ": " << text << Qt::endl;
+      if (state == q4w::RunnerManager::UpdateState::NotListed && !a.at(0).isEmpty()) return fail("cannot update " + name);
+      continue;
+    }
+    q4w::Downloader dl;
+    if (q4w::Result r = rm.update(repo, *repo.find(name), dl, consoleTask(a.has("quiet"))); !r)
+      return fail(r.error);
+    ++updated;
+    out() << "Updated " << name << Qt::endl;
+  }
+  if (!apply && !names.isEmpty()) out() << "Run 'q4wine-ctl runner update NAME' or '--all' to update." << Qt::endl;
+  return 0;
+}
+
 int runnerRemove(const Args &a) {
   const QString name = a.at(0);
   if (name.isEmpty()) return fail("usage: q4wine-ctl runner remove NAME");
@@ -172,6 +215,9 @@ void registerRunnerCommands() {
        "Download, verify and install a runner, then register it as a Q4Wine version. "
        "'wine-plus' installs the newest stable Wine-Plus; --default also makes it the Default Wine",
        {}, runnerInstall});
+  add({"runner", "update", "runner update [NAME | --all] [--offline] [--quiet]",
+       "Check installed runners for rebuilt versions in the repositories; with NAME or --all, "
+       "replace them in place (prefixes keep working)", {}, runnerUpdate});
   add({"runner", "remove", "runner remove NAME",
        "Remove a managed runner (refused while a prefix uses it)", {}, runnerRemove});
   add({"runner", "register", "runner register NAME",
