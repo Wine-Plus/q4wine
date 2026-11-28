@@ -265,6 +265,8 @@ QString importPrefixFromArchive(QWidget *parent) {
   const QString prefixName = name->text().trimmed();
   const QString destDir = dir->text().trimmed();
   const QString versionName = version->currentText();
+  const q4w::WineRunner runner =
+      q4w::Database::versionRunner(versionName, m.value("arch").toString()).value_or(q4w::WineRunner());
   auto unpacked = std::make_shared<std::optional<q4w::PrefixTransfer::ImportResult>>();
   const bool ok = runWithProgress(
       parent, QObject::tr("Import prefix"),
@@ -272,7 +274,7 @@ QString importPrefixFromArchive(QWidget *parent) {
                                                                 destDir.toHtmlEscaped()),
       [=](const q4w::Task &t) {
         QString err;
-        *unpacked = q4w::PrefixTransfer::unpackImport(file, m, prefixName, destDir, t, &err);
+        *unpacked = q4w::PrefixTransfer::unpackImport(file, m, prefixName, destDir, runner, t, &err);
         if (!*unpacked) return q4w::Result::failure(err);
         for (const QString &n : (*unpacked)->notes) t.say(n);
         return q4w::Result::success();

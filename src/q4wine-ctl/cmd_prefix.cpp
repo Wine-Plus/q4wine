@@ -169,8 +169,9 @@ int prefixExport(const Args &a) {
   if (QFileInfo::exists(archive) && !a.has("force"))
     return fail(archive + " exists (use --force to overwrite)");
   QString error;
-  const auto plan = q4w::PrefixTransfer::planExport(name, &error);
+  auto plan = q4w::PrefixTransfer::planExport(name, &error);
   if (!plan) return fail(error);
+  plan->omitWineFiles = !a.has("full");
   if (q4w::Result r = q4w::PrefixTransfer::writeExport(*plan, archive, consoleTask(a.has("quiet"))); !r)
     return fail(r.error);
   out() << "Exported " << name << " with " << plan->manifest.value("launchers").toArray().size()
@@ -198,8 +199,10 @@ int prefixImport(const Args &a) {
       err() << "note: Wine version '" << wanted << "' is not installed here, using Default "
             << "(install it with: q4wine-ctl runner install " << wanted << ")" << Qt::endl;
   }
-  const auto unpacked =
-      q4w::PrefixTransfer::unpackImport(file, *manifest, name, dir, consoleTask(a.has("quiet")), &error);
+  const q4w::WineRunner runner =
+      q4w::Database::versionRunner(version, manifest->value("arch").toString()).value_or(q4w::WineRunner());
+  const auto unpacked = q4w::PrefixTransfer::unpackImport(file, *manifest, name, dir, runner,
+                                                          consoleTask(a.has("quiet")), &error);
   if (!unpacked) return fail(error);
   for (const QString &n : unpacked->notes) out() << "  " << n << Qt::endl;
   if (q4w::Result r = q4w::PrefixTransfer::registerImport(*manifest, name, *unpacked, version); !r)
@@ -224,8 +227,9 @@ void registerPrefixCommands() {
        "prefix launcher PREFIX NAME EXE [--folder F] [--args A] [--description D]",
        "Add a program launcher (EXE as C:\\... or Unix path) to a prefix folder",
        {"folder", "args", "description"}, prefixLauncher});
-  add({"prefix", "export", "prefix export PREFIX FILE.tar.zst [--force] [--quiet]",
-       "Pack a prefix with its launchers and settings into one archive (stops its programs)",
+  add({"prefix", "export", "prefix export PREFIX FILE.tar.zst [--full] [--force] [--quiet]",
+       "Pack a prefix with its launchers and settings into one archive (stops its programs). "
+       "Wine's own DLLs are left out and re-created on import; --full keeps them",
        {}, prefixExport});
   add({"prefix", "import", "prefix import FILE [--name NAME] [--dir DIR] [--runner VERSION] [--quiet]",
        "Unpack an exported prefix, adapt it to this user and register it with its launchers",

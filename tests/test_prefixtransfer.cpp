@@ -32,6 +32,15 @@ class TestPrefixTransfer : public QObject {
               "[Environment]\n\"USERNAME\"=\"olduser\"\n"
               "\"AppData\"=\"C:\\\\users\\\\olduser\\\\AppData\\\\Roaming\"\n");
     writeFile(src + "/drive_c/Games/game.exe", "MZ");
+    // One of Wine's own DLLs (signature at 0x40) and one a program installed
+    QByteArray builtin(0x200, '\0');
+    builtin.replace(0, 2, "MZ");
+    builtin.replace(0x40, 16, "Wine builtin DLL");
+    writeFile(src + "/drive_c/windows/system32/kernel32.dll", builtin);
+    QByteArray native(0x200, '\0');
+    native.replace(0, 2, "MZ");
+    native.replace(0x40, 16, "This program can");
+    writeFile(src + "/drive_c/windows/system32/msvcp140.dll", native);
     QDir().mkpath(src + "/drive_c/users/olduser/AppData");
     QDir().mkpath(src + "/drive_c/users/Public");
     QVERIFY(QFile::link("/home/olduser/Desktop", src + "/drive_c/users/olduser/Desktop"));
@@ -62,7 +71,7 @@ class TestPrefixTransfer : public QObject {
 
     qputenv("USER", "newuser");
     const QString dest = sandbox.path("imported/game2");
-    const auto r = q4w::PrefixTransfer::unpackImport(archive, *m, "game2", dest, {}, &error);
+    const auto r = q4w::PrefixTransfer::unpackImport(archive, *m, "game2", dest, q4w::WineRunner(), {}, &error);
     QVERIFY2(r, qPrintable(error));
 
     // Profile renamed, registry and links follow the new user and home
@@ -83,6 +92,12 @@ class TestPrefixTransfer : public QObject {
     QVERIFY(QFileInfo(dest + "/dosdevices/z:").isSymLink());
     QVERIFY(!QFileInfo(dest + "/dosdevices/h:").isSymLink());
     QVERIFY(QFile::exists(dest + "/drive_c/Games/game.exe"));
+    // Wine's own files were left out (no Wine here to re-create them), others kept
+    QCOMPARE(q4w::PrefixTransfer::wineBuiltinFiles(src), QStringList{"drive_c/windows/system32/kernel32.dll"});
+    QVERIFY(m->value("wineFilesOmitted").toBool());
+    QVERIFY(!QFile::exists(dest + "/drive_c/windows/system32/kernel32.dll"));
+    QVERIFY(QFile::exists(dest + "/drive_c/windows/system32/msvcp140.dll"));
+    QVERIFY(r->notes.join('\n').contains("wineboot -u"));
 
     // Registered with its launchers, paths moved to the new folder
     QVERIFY(q4w::PrefixTransfer::registerImport(*m, "game2", *r, "Default").ok);
@@ -103,7 +118,7 @@ class TestPrefixTransfer : public QObject {
     QCOMPARE(n.value(0).toInt(), o.value(0).toInt());  // no duplicated system launchers
 
     // A second import into the same folder or under the same name is refused
-    QVERIFY(!q4w::PrefixTransfer::unpackImport(archive, *m, "game3", dest, {}, &error));
+    QVERIFY(!q4w::PrefixTransfer::unpackImport(archive, *m, "game3", dest, q4w::WineRunner(), {}, &error));
     QVERIFY(!q4w::PrefixTransfer::registerImport(*m, "game2", *r, "Default").ok);
     qunsetenv("USER");
   }
@@ -117,7 +132,7 @@ class TestPrefixTransfer : public QObject {
     QVERIFY2(m, qPrintable(error));
     QVERIFY(m->value("legacy").toBool());
     qputenv("USER", "newuser");
-    const auto r = q4w::PrefixTransfer::unpackImport(archive, *m, "old", sandbox.path("imported/old"), {}, &error);
+    const auto r = q4w::PrefixTransfer::unpackImport(archive, *m, "old", sandbox.path("imported/old"), q4w::WineRunner(), {}, &error);
     QVERIFY2(r, qPrintable(error));
     QVERIFY(QDir(sandbox.path("imported/old/drive_c/users/newuser")).exists());
     QVERIFY(q4w::PrefixTransfer::registerImport(*m, "old", *r, QString()).ok);

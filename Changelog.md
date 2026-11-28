@@ -16,6 +16,11 @@ Added:
   prefixes using it keep working. Runners installed by earlier versions can't
   be compared and offer **Reinstall** instead. Command line:
   `q4wine-ctl runner update [NAME | --all]`.
+- Smaller prefix exports: Wine's own DLLs and programs in the prefix (copies
+  of the Wine build's files, about 500 MB) are left out and re-created by the
+  Wine version chosen on import. DLLs installed by programs or winetricks, and
+  Wine Mono and Gecko, are kept. `q4wine-ctl prefix export --full` keeps
+  everything.
 
 ## Q4Wine-Plus 2.0.3
 

@@ -161,6 +161,14 @@ Result unregisterRunner(const QString &name) {
   return q.exec() ? Result::success() : fail(q);
 }
 
+std::optional<WineRunner> versionRunner(const QString &versionName, const QString &arch) {
+  QSqlQuery q;
+  q.prepare("SELECT id FROM versions WHERE name=:n");
+  q.bindValue(":n", versionName.isEmpty() ? QStringLiteral("Default") : versionName);
+  if (!q.exec() || !q.next()) return std::nullopt;
+  return runnerFromVersion(q.value(0).toInt(), arch, nullptr);
+}
+
 Result setPrefixVersion(const QString &prefixName, const QString &versionName) {
   QSqlQuery q;
   q.prepare("UPDATE prefix SET version_id=(SELECT id FROM versions WHERE name=:v) "

@@ -22,6 +22,7 @@
 #include <QScopeGuard>
 #include <QUuid>
 
+#include <pwd.h>
 #include <unistd.h>
 
 #include "backend/archive.h"
@@ -36,9 +37,13 @@ namespace {
 // icon columns that belong to the database rows, not to the launcher
 const QSet<QString> kRowColumns{"id", "dir_id", "prefix_id"};
 
+//! The profile name Wine uses: $USER, else the account name (ntdll/unix/loader.c)
 QString currentUser() {
   const QString user = qEnvironmentVariable("USER");
-  return user.isEmpty() ? QDir::home().dirName() : user;
+  if (!user.isEmpty()) return user.section('/', -1).section('\\', -1);
+  if (const struct passwd *pw = getpwuid(getuid()); pw && pw->pw_name && *pw->pw_name)
+    return QString::fromLocal8Bit(pw->pw_name);
+  return QStringLiteral("wine");
 }
 
 //! The Windows profile folder name in drive_c/users.
@@ -142,6 +147,46 @@ void fixLinks(const QString &prefix, const QString &user, const Relocation &rel,
 
 }  // namespace
 
+QStringList wineBuiltinFiles(const QString &prefixPath, qint64 *totalSize) {
+  // winebuild puts this at offset 0x40 of every builtin module (see
+  // dlls/ntdll/loader.c: builtin_signature); "Wine placeholder DLL" stubs are
+  // tiny and left alone.
+  static const QByteArray signature("Wine builtin DLL");
+  // Only where a prefix update (wineboot -u) puts them back. Mono's files and
+  // the .NET framework stubs come from the Mono installer, which a missing
+  // file would make Wine download and run again.
+  auto restored = [](const QString &rel) {
+    static const QStringList dirs{"drive_c/windows/system32/", "drive_c/windows/syswow64/",
+                                  "drive_c/windows/winsxs/", "drive_c/windows/command/",
+                                  "drive_c/windows/twain_32/", "drive_c/windows/twain_64/"};
+    const QString lower = rel.toLower();
+    if (lower.count('/') == 2 && lower.startsWith("drive_c/windows/")) return true;  // e.g. explorer.exe
+    for (const QString &d : dirs)
+      if (lower.startsWith(d)) return !lower.contains("/gecko/");
+    return false;
+  };
+  QStringList out;
+  qint64 total = 0;
+  const QDir root(prefixPath);
+  QDirIterator it(prefixPath + "/drive_c/windows", QDir::Files | QDir::Hidden | QDir::System,
+                  QDirIterator::Subdirectories);
+  while (it.hasNext()) {
+    const QFileInfo fi(it.next());
+    if (fi.isSymLink() || fi.size() < 0x50) continue;
+    QFile f(fi.filePath());
+    if (!f.open(QIODevice::ReadOnly)) continue;
+    const QByteArray head = f.read(0x50);
+    const QString rel = root.relativeFilePath(fi.filePath());
+    if (head.size() == 0x50 && head.startsWith("MZ") && head.mid(0x40, signature.size()) == signature &&
+        restored(rel)) {
+      out << rel;
+      total += fi.size();
+    }
+  }
+  if (totalSize) *totalSize = total;
+  return out;
+}
+
 std::optional<ExportPlan> planExport(const QString &prefixName, QString *error) {
   auto fail = [&](const QString &m) -> std::optional<ExportPlan> {
     if (error) *error = m;
@@ -225,15 +270,27 @@ Result writeExport(const ExportPlan &plan, const QString &archivePath, const Tas
     if (WineTool::killPrefix(target).timedOut)
       return Result::failure(QStringLiteral("Could not stop wineserver"));
   }
+  QStringList exclude;
+  QJsonObject manifest = plan.manifest;
+  if (plan.omitWineFiles) {
+    qint64 size = 0;
+    exclude = wineBuiltinFiles(plan.prefixPath, &size);
+    // Without it Wine sees the prefix as out of date and puts its files back
+    // on the first start (wineboot in bootstrap mode, see ntdll/unix/env.c)
+    exclude << QStringLiteral(".update-timestamp");
+    manifest["wineFilesOmitted"] = true;
+    task.say(QStringLiteral("Leaving out %1 Wine files (%2 MiB); the import re-creates them")
+                 .arg(exclude.size()).arg(size / (1024 * 1024)));
+  }
   QList<QPair<QString, QByteArray>> extra;
   extra << qMakePair(QString::fromLatin1(kManifestName),
-                     QJsonDocument(plan.manifest).toJson(QJsonDocument::Indented));
+                     QJsonDocument(manifest).toJson(QJsonDocument::Indented));
   for (const auto &[entry, file] : plan.iconFiles) {
     QFile f(file);
     if (f.open(QIODevice::ReadOnly)) extra << qMakePair(entry, f.readAll());
   }
   task.say(QStringLiteral("Writing %1...").arg(archivePath));
-  return Archive::create(plan.prefixPath, archivePath, {}, task, QStringLiteral("prefix/"), extra);
+  return Archive::create(plan.prefixPath, archivePath, exclude, task, QStringLiteral("prefix/"), extra);
 }
 
 std::optional<QJsonObject> readManifest(const QString &archivePath, QString *error) {
@@ -270,7 +327,8 @@ QString defaultImportDir(const QString &name) {
 
 std::optional<ImportResult> unpackImport(const QString &archivePath, const QJsonObject &manifest,
                                          const QString &name, const QString &destDir,
-                                         const Task &task, QString *error) {
+                                         const WineRunner &runner, const Task &task,
+                                         QString *error) {
   auto fail = [&](const QString &m) -> std::optional<ImportResult> {
     if (error) *error = m;
     return std::nullopt;
@@ -337,6 +395,27 @@ std::optional<ImportResult> unpackImport(const QString &archivePath, const QJson
   }
   fixRegistry(dest, oldUser, user, rel, &out.notes);
   fixLinks(dest, user, rel, &out.notes);
+
+  // The export left out Wine's own files: let this Wine put its versions back.
+  // Wine only does that by itself when its version changes, so always run it.
+  if (manifest.value("wineFilesOmitted").toBool()) {
+    if (!runner.isValid()) {
+      out.notes << QStringLiteral("Wine's own files are missing: no Wine version to re-create "
+                                  "them; run 'wineboot -u' in the prefix before using it");
+    } else {
+      task.say(QStringLiteral("Re-creating Wine's files with %1...").arg(runner.name));
+      QFile::remove(dest + "/.update-timestamp");  // forces the update
+      WineTarget target;
+      target.prefixPath = dest;
+      target.arch = manifest.value("arch").toString();
+      target.runner = runner;
+      const CommandResult boot = WineTool::wineboot(target, true, task);
+      if (!boot.ok() || !QFileInfo::exists(dest + "/drive_c/windows/system32/kernel32.dll"))
+        return fail(QStringLiteral("Could not re-create Wine's files in %1: %2")
+                        .arg(dest, boot.describe()));
+      out.notes << QStringLiteral("Wine's own files re-created by %1").arg(runner.name);
+    }
+  }
   return out;
 }
 

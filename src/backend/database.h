@@ -44,6 +44,8 @@ int registerRunner(const WineRunner &runner, QString *error = nullptr);
 Result unregisterRunner(const QString &name);
 //! Names of prefixes whose version_id points at the named version.
 QStringList prefixesUsingVersion(const QString &name);
+//! The Wine build behind a version (by name; empty means Default).
+std::optional<WineRunner> versionRunner(const QString &versionName, const QString &arch = QString());
 //! Point a prefix at a version (by name).
 Result setPrefixVersion(const QString &prefixName, const QString &versionName);
 
