@@ -145,8 +145,10 @@ int main(int argc, char *argv[]) {
       Qcout << QString("%1 %2 (%3, based on Q4Wine %4)")
                    .arg(APP_SHORT_NAME, APP_VERS, APP_NAME, APP_UPSTREAM_VERS)
             << Qt::endl;
+      Qcout << QString("Q4Wine-Plus: maintained by DavidXanatos <%1>").arg(APP_HOMEPAGE)
+            << Qt::endl;
       Qcout << QString(
-                   "Copyright (C) 2008-2025 by Oleksii S. Malakhov "
+                   "Based on Q4Wine, Copyright (C) 2008-2025 by Oleksii S. Malakhov "
                    "<brezerk@gmail.com>")
             << Qt::endl;
       Qcout << QString(

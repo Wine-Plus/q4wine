@@ -44,10 +44,13 @@ About::About(QWidget *parent, Qt::WindowFlags f) : QDialog(parent, f) {
   lblLogo->setPixmap(CoreLib->loadPixmap("q4wine"));
   lblVersion->setText(
       QString("<span style=\"font-size:14pt; font-weight:600;\">%1 %2</span><br>"
-              "<span>%3</span>")
+              "<span>%3</span><br><span>%4</span>")
           .arg(APP_NAME)
           .arg(APP_VERS)
+          .arg(tr("maintained by DavidXanatos, <a href='%1'>github.com/Wine-Plus/q4wine</a>")
+                   .arg(APP_HOMEPAGE))
           .arg(tr("based on Q4Wine %1 by Oleksii S. Malakhov").arg(APP_UPSTREAM_VERS)));
+  lblVersion->setOpenExternalLinks(true);
 
   txtTranslation->setHtml(T_TRANSLATIONS);
 

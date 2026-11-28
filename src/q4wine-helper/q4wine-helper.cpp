@@ -97,8 +97,10 @@ int main(int argc, char *argv[]) {
         (app.arguments().at(1) == "-v")) {
       Qcout << QString("%1-helper %2").arg(APP_SHORT_NAME).arg(APP_VERS)
             << Qt::endl;
+      Qcout << QString("Q4Wine-Plus: maintained by DavidXanatos <%1>").arg(APP_HOMEPAGE)
+            << Qt::endl;
       Qcout << QString(
-                   "Copyright (C) 2008-2025 by Oleksii S. Malakhov "
+                   "Based on Q4Wine, Copyright (C) 2008-2025 by Oleksii S. Malakhov "
                    "<brezerk@gmail.com>")
             << Qt::endl;
       Qcout << QString(
