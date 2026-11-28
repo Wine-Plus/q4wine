@@ -123,3 +123,10 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "$f" "$f.sha256" \
               --title "Q4Wine-Plus $version" --notes-file "$notes"
           fi
+
+  deb:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/plus-')
+    uses: ./.github/workflows/deb.yml
+    with:
+      tag: ${{ github.ref_name }}

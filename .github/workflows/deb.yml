@@ -1,0 +1,90 @@
+# .deb package of a Q4Wine-Plus release, made from its portable tarball
+# (packaging/build-deb.sh). Installed and started on each supported
+# Debian/Ubuntu release before it is added to the GitHub release.
+# Called by the portable build for new tags; run it by hand to add the
+# package to an existing release.
+name: Debian package
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (plus-<version>)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # The packaging script of this branch, so older releases can be packaged too
+      - uses: actions/checkout@v7
+      - name: Build the package
+        run: |
+          gh release download "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" -p '*-linux-x86_64.tar.gz' -D "$RUNNER_TEMP/dl"
+          bash packaging/build-deb.sh "$RUNNER_TEMP"/dl/*.tar.gz "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: q4wine-plus-deb
+          path: ${{ runner.temp }}/out/*.deb
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'debian:13']
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: q4wine-plus-deb
+      - name: Install and start
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -q
+          # Depends only, as on a minimal system; Recommends are optional tools
+          apt-get install -y -q --no-install-recommends ./*.deb xvfb xauth
+          q4wine-ctl --help > /dev/null
+          q4wine-ctl recipe list
+          q4wine-ctl repo list | grep -q Wine-Plus
+          xvfb-run -a q4wine --version
+          test -f /usr/share/applications/q4wine.desktop
+          apt-get remove -y -q q4wine-plus
+          test ! -e /usr/bin/q4wine
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: q4wine-plus-deb
+      - name: Add to the release
+        run: |
+          f=$(ls *.deb)
+          sha256sum "$f" > "$f.sha256"
+          gh release upload "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" "$f" "$f.sha256" --clobber
+          # Mention the package in the notes once
+          gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md
+          if ! grep -q '\.deb' notes.md; then
+            {
+              echo
+              echo "\`$f\`: for Debian 12, Ubuntu 22.04 and newer. Install it with"
+              echo "\`sudo apt install ./$f\`; it replaces the distribution's \`q4wine\` package"
+              echo "and keeps its settings and prefixes."
+            } >> notes.md
+            gh release edit "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --notes-file notes.md
+          fi

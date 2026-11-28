@@ -37,6 +37,14 @@ what changed in each version.
 
 ## Download
 
+**Debian and Ubuntu package** — for Debian 12, Ubuntu 22.04 and newer:
+download `q4wine-plus_<version>_amd64.deb` from
+[Releases](https://github.com/Wine-Plus/q4wine/releases) and run
+`sudo apt install ./q4wine-plus_<version>_amd64.deb`. It installs to
+`/opt/q4wine-plus` with a menu entry and the `q4wine`, `q4wine-ctl` commands,
+and replaces the distribution's `q4wine` package (settings and prefixes are
+kept).
+
 **Portable build** — for x86_64 Linux with glibc 2.35 or newer (Ubuntu 22.04,
 Debian 12, Fedora 36, openSUSE Tumbleweed and newer):
 

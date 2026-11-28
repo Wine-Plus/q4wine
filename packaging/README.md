@@ -53,3 +53,18 @@ fine for testing.
 
 `.github/workflows/portable.yml` builds on every push to `plus` (artifact) and
 attaches the tarball to a GitHub release for tags `plus-*`.
+
+## Debian package
+
+`packaging/build-deb.sh <tarball> [out-dir]` repackages the portable tarball as
+`q4wine-plus_<version>_amd64.deb`: the bundle in `/opt/q4wine-plus`, the
+commands linked into `/usr/bin`, menu entry, icons and man pages in
+`/usr/share`. It conflicts with and replaces the distribution's `q4wine`.
+`Depends` lists the system libraries the bundle links to (`objdump -p` on
+`bin/`, `lib/` and `plugins/`, minus the bundled ones); update it when the
+bundle changes.
+
+`.github/workflows/deb.yml` builds the package from a release's tarball,
+installs and starts it on Ubuntu 22.04/24.04 and Debian 12/13, then adds it to
+the release. Tag builds call it; to package an existing release, run it by
+hand: `gh workflow run deb.yml -f tag=plus-<version>`.
