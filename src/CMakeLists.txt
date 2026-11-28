@@ -4,7 +4,7 @@ PROJECT(q4wine)
 
 SET(CMAKE_VERBOSE_MAKEFILE ON)
 
-SET(APP_VERSION "2.0.1")
+SET(APP_VERSION "2.0.2")
 # Q4Wine release this version is based on (shown in About and --version).
 SET(APP_UPSTREAM_VERSION "1.4.2")
 SET(APP_NAME_GLOBAL "q4wine")
