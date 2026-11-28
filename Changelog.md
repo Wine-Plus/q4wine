@@ -6,6 +6,24 @@ Q4Wine is a Qt GUI for Wine that helps manage Wine prefixes and installed applic
 
 # Changelog
 
+## Unreleased
+
+Added:
+
+- Prefix export and import: move a prefix to another computer. *Export prefix
+  to archive* (right-click a prefix) packs the prefix, its launchers, folders
+  and settings into one `.tar.zst`. *File > Import prefix from archive* creates
+  a new prefix from it: the Windows profile is renamed to the current user,
+  paths to the old home folder are updated in the registry, links and
+  launchers, and drives that don't exist on the new computer are removed.
+  Archives from the original Q4Wine's export (`.tbz`) can be imported too.
+  Command line: `q4wine-ctl prefix export` / `prefix import`.
+
+Changed:
+
+- Importing a prefix no longer unpacks over the selected prefix (deleting its
+  files); it always creates a new one.
+
 ## Q4Wine-Plus 2.0.1
 
 Added:

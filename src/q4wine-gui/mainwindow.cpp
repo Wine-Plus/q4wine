@@ -19,6 +19,7 @@
 #include "mainwindow.h"
 
 #include "q4wine-gui/manager/recipesdialog.h"
+#include "q4wine-gui/manager/prefixtransferdialogs.h"
 #include "q4wine-gui/manager/runnersdialog.h"
 #include "q4wine-gui/manager/systemreportdialog.h"
 
@@ -237,6 +238,19 @@ MainWindow::MainWindow(const int startState, const QString &run_binary,
   connect(mainOptions, SIGNAL(triggered()), this, SLOT(mainOptions_Click()));
   connect(mainInstall, SIGNAL(triggered()), this, SLOT(mainInstall_Click()));
   connect(mainExit, SIGNAL(triggered()), this, SLOT(mainExit_Click()));
+
+  // File > Import prefix from archive (export is on each prefix's context menu)
+  auto *importPrefix = new QAction(CoreLib->loadIcon("document-import"),
+                                   tr("Import prefix from archive..."), this);
+  importPrefix->setStatusTip(tr("Import a prefix with its launchers from an archive"));
+  menu_File->insertAction(mainOptions, importPrefix);
+  menu_File->insertSeparator(mainOptions);
+  connect(importPrefix, &QAction::triggered, this, [this]() {
+    const QString name = importPrefixFromArchive(this);
+    if (name.isEmpty()) return;
+    emit(updateDatabaseConnections());
+    emit(setDefaultFocus(name, QString()));
+  });
 
   // New manager tools (q4wine-backend).
   menuTools->addSeparator();

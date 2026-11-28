@@ -28,6 +28,7 @@ versions, prefix and drive settings, ISO mounting, icon extraction — plus:
 | Unattended winetricks installs with progress, log and an optional snapshot first | *Prefixes > Dependencies* | `q4wine-ctl deps` |
 | DXVK and VKD3D-Proton per prefix; disabling restores the original DLLs | *Prefixes > DXVK / VKD3D* | `q4wine-ctl component` |
 | Prefix snapshots (tar.zst) with atomic restore | *Prefixes > Snapshots* | `q4wine-ctl snapshot` |
+| Move a prefix to another computer: one archive with the prefix, its launchers and settings; on import the Windows profile, paths and drives are adapted to the new user | Right-click a prefix > *Export prefix to archive*; *File > Import prefix from archive* | `q4wine-ctl prefix export` / `import` |
 | Installation recipes in YAML: prepare a prefix, install a program, add its launchers ([format](recipes/README.md)) | *Prefixes > Install from recipe* | `q4wine-ctl recipe` |
 | System and prefix health checks, debug runs with WINEDEBUG presets, log analysis that maps missing DLLs to winetricks verbs | *Tools > System diagnostics*, *Prefixes > Diagnostics* | `q4wine-ctl doctor` |
 | Create prefixes, switch their runner, set the Windows version, add launchers | — | `q4wine-ctl prefix` |

@@ -6,8 +6,12 @@
 #ifndef Q4WINE_BACKEND_ARCHIVE_H
 #define Q4WINE_BACKEND_ARCHIVE_H
 
+#include <QByteArray>
+#include <QList>
+#include <QPair>
 #include <QString>
 #include <QStringList>
+#include <optional>
 
 #include "backend/common.h"
 
@@ -33,6 +37,16 @@ Result extract(const QString &archivePath, const QString &destDir,
  */
 Result create(const QString &srcDir, const QString &archivePath,
               const QStringList &exclude = {}, const Task &task = {});
+
+/*! \brief create() with srcDir stored under pathPrefix (e.g. "prefix/"), and
+ *  small in-memory files (archive path -> contents) written before it. */
+Result create(const QString &srcDir, const QString &archivePath, const QStringList &exclude,
+              const Task &task, const QString &pathPrefix,
+              const QList<QPair<QString, QByteArray>> &extraFiles);
+
+//! Contents of one regular file in the archive (at most maxSize bytes).
+std::optional<QByteArray> readFile(const QString &archivePath, const QString &entryPath,
+                                   qint64 maxSize, QString *error = nullptr);
 
 //! List entry paths (for tests and inspection).
 QStringList list(const QString &archivePath, QString *error = nullptr);

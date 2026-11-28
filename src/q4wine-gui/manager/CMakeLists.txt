@@ -11,6 +11,7 @@ add_library(q4wine-manager-ui STATIC
     taskpanel.cpp
     runnersdialog.cpp
     winepluswidget.cpp
+    prefixtransferdialogs.cpp
     prefixtoolsdialog.cpp
     recipesdialog.cpp
     systemreportdialog.cpp

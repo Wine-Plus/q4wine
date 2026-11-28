@@ -16,6 +16,7 @@ add_library(q4wine-backend STATIC
     dllcomponents.cpp
     downloader.cpp
     paths.cpp
+    prefixtransfer.cpp
     recipes.cpp
     runner.cpp
     snapshots.cpp

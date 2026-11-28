@@ -20,6 +20,7 @@
 
 #include "q4wine-gui/manager/prefixtoolsdialog.h"
 #include "q4wine-gui/manager/recipesdialog.h"
+#include "q4wine-gui/manager/prefixtransferdialogs.h"
 #include "q4wine-gui/manager/runnersdialog.h"
 
 PrefixControlWidget::PrefixControlWidget(QWidget *parent) : QWidget(parent) {
@@ -116,15 +117,14 @@ void PrefixControlWidget::createActions() {
   connect(prefixAdd.get(), SIGNAL(triggered()), this, SLOT(prefixAdd_Click()));
 
   prefixImport.reset(new QAction(CoreLib->loadIcon("document-import"),
-                                 tr("Import prefix"), this));
-  prefixImport->setStatusTip(tr("Import prefix"));
+                                 tr("Import from archive..."), this));
+  prefixImport->setStatusTip(tr("Import a prefix with its launchers from an archive"));
   connect(prefixImport.get(), SIGNAL(triggered()), this,
           SLOT(prefixImport_Click()));
-  prefixImport->setEnabled(false);
 
   prefixExport.reset(new QAction(CoreLib->loadIcon("document-export"),
-                                 tr("Export prefix"), this));
-  prefixExport->setStatusTip(tr("Export prefix"));
+                                 tr("Export to archive..."), this));
+  prefixExport->setStatusTip(tr("Pack the prefix with its launchers and settings into an archive"));
   connect(prefixExport.get(), SIGNAL(triggered()), this,
           SLOT(prefixExport_Click()));
   prefixExport->setEnabled(false);
@@ -228,7 +228,6 @@ void PrefixControlWidget::customContextMenuRequested(const QPoint &pos) {
     setPrefixActionsEnabled(true);
   } else {
     prefixDelete->setEnabled(false);
-    prefixImport->setEnabled(false);
     prefixExport->setEnabled(false);
     prefixSettings->setEnabled(false);
     prefixSetup->setEnabled(false);
@@ -251,7 +250,6 @@ void PrefixControlWidget::itemClicked(const QModelIndex &) {
         model->index(prefixTable->currentIndex().row(), 0).data().toString()));
   } else {
     prefixDelete->setEnabled(false);
-    prefixImport->setEnabled(false);
     prefixExport->setEnabled(false);
     prefixSettings->setEnabled(false);
     prefixSetup->setEnabled(false);
@@ -352,81 +350,12 @@ void PrefixControlWidget::prefixDelete_Click() {
 }
 
 void PrefixControlWidget::prefixImport_Click() {
-  /*
-      Function for importing prefix from file
-  */
-  if (!prefixTable->currentIndex().isValid()) return;
-
-  if (prefixTable->currentIndex().row() < 0) return;
-
-  QString prefixName =
-      model->index(prefixTable->currentIndex().row(), 0, QModelIndex())
-          .data()
-          .toString();
-  QString targetDir =
-      model->index(prefixTable->currentIndex().row(), 3, QModelIndex())
-          .data()
-          .toString();
-
-  if (prefixName.isEmpty()) return;
-
-  if (targetDir.isEmpty()) {
-    targetDir.append(QDir::homePath());
-    targetDir.append("/.wine/");
-  }
-
-  QString openpath = corelib::getAppConfigLocation(QStringList() << "prefixes");
-
-  QFileDialog::Options options;
-
-  if (CoreLib->getSetting("advanced", "useNativeFileDialog", false, 1) == 0)
-    options = QFileDialog::DontUseNativeDialog;
-
-  QString fileName = QFileDialog::getOpenFileName(
-      this, tr("Select file to import"), openpath,
-      tr("Prefix archive images (*.tbz *.TBZ);;All files (*)"), 0, options);
-
-  if (!fileName.isEmpty()) {
-    QDir dir;
-
-    if (dir.exists(targetDir)) {
-      if (QMessageBox::warning(
-              this, tr("Warning"),
-              tr("Do you really wish to delete all prefix files at '%1'?")
-                  .arg(targetDir),
-              QMessageBox::Ok, QMessageBox::Cancel) == QMessageBox::Ok) {
-        QStringList args;
-        args << "-rf";
-        args << targetDir;
-
-        Process exportProcess(
-            args, CoreLib->getWhichOut("rm"), QDir::homePath(),
-            tr("Removing old fake drive at '%1'<br>This can take a while...")
-                .arg(targetDir),
-            tr("Removing old fake drive"));
-        if (exportProcess.exec() != QDialog::Accepted) {
-          return;
-        }
-      } else {
-        return;
-      }
-    }
-
-    dir.mkdir(targetDir);
-    QStringList args;
-    args << "-xjf";
-    args << fileName;
-    args << "-C" << targetDir;
-
-    // Creating process dialog
-    Process exportProcess(
-        args, CoreLib->getSetting("system", "tar").toString(), QDir::homePath(),
-        tr("Importing prefix to '%1'<br>This can take a while...")
-            .arg(targetDir),
-        tr("Importing prefix"));
-    exportProcess.exec();
-  }
-  return;
+  // Always a new prefix; never unpacks over an existing one
+  const QString name = importPrefixFromArchive(this);
+  if (name.isEmpty()) return;
+  this->updateTableModel();
+  emit(updateDatabaseConnections());
+  emit(prefixIndexChanged(name));
 }
 
 void PrefixControlWidget::prefixSettings_Click() {
@@ -454,76 +383,8 @@ void PrefixControlWidget::prefixSettings_Click() {
 void PrefixControlWidget::updateDtabaseItems() { this->updateTableModel(); }
 
 void PrefixControlWidget::prefixExport_Click() {
-  /*
-   * Function for exporting prefix to file
-   */
-#ifdef DEBUG
-  qDebug() << "[ii] prefixExport_Click()";
-#endif
-  if (!prefixTable->currentIndex().isValid()) return;
-#ifdef DEBUG
-  qDebug() << "[ii] index is valid";
-#endif
-  if (prefixTable->currentIndex().row() < 0) return;
-#ifdef DEBUG
-  qDebug() << "[ii] row is valid";
-#endif
-  QString prefixName =
-      model->index(prefixTable->currentIndex().row(), 0, QModelIndex())
-          .data()
-          .toString();
-  QString prefixPath =
-      model->index(prefixTable->currentIndex().row(), 3, QModelIndex())
-          .data()
-          .toString();
-
-#ifdef DEBUG
-  qDebug() << "[ii] name: " << prefixName << " Path: " << prefixPath;
-#endif
-  if (prefixName.isEmpty()) return;
-
-  if (prefixPath.isEmpty()) {
-    prefixPath.append(QDir::homePath());
-    prefixPath.append("/.wine/");
-  }
-
-  QString savepath = corelib::getAppConfigLocation(
-      QStringList() << "prefixes"
-                    << QString("%1-%2.tbz")
-                           .arg(prefixName)
-                           .arg(QDate::currentDate().toString(Qt::ISODate)));
-
-#ifdef DEBUG
-  qDebug() << "[ii] Path: " << prefixPath << " Save Path: " << savepath;
-#endif
-
-  // Request user for valid save path
-  QFileDialog::Options options;
-
-  if (CoreLib->getSetting("advanced", "useNativeFileDialog", false, 1) == 0)
-    options = QFileDialog::DontUseNativeDialog;
-
-  QString fileName = QFileDialog::getSaveFileName(
-      this, tr("Select file to export"), savepath,
-      tr("Prefix archive images (*.tbz)"), 0, options);
-
-  if (!fileName.isEmpty()) {
-    QStringList args;
-    args << "-cjf";
-    args << fileName;
-    args << "-C";
-    args << prefixPath;
-    args << "./";
-
-    // Creating process dialog
-    Process exportProcess(
-        args, CoreLib->getSetting("system", "tar").toString(), prefixPath,
-        tr("Exporting %1 prefix.<br>This can take a while...").arg(prefixName),
-        tr("Exporting prefix"));
-    exportProcess.exec();
-  }
-
-  return;
+  const QString name = currentPrefixName();
+  if (!name.isEmpty()) exportPrefixToArchive(this, name);
 }
 
 void PrefixControlWidget::prefixSetup_Click() {

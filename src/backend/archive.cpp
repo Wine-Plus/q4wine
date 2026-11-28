@@ -8,6 +8,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 
+#include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -147,6 +148,12 @@ Result extract(const QString &archivePath, const QString &destDir,
 
 Result create(const QString &srcDir, const QString &archivePath,
               const QStringList &exclude, const Task &task) {
+  return create(srcDir, archivePath, exclude, task, QString(), {});
+}
+
+Result create(const QString &srcDir, const QString &archivePath, const QStringList &exclude,
+              const Task &task, const QString &pathPrefix,
+              const QList<QPair<QString, QByteArray>> &extraFiles) {
   const QString root = QDir(srcDir).absolutePath();
   if (!QFileInfo(root).isDir())
     return Result::failure(QStringLiteral("%1 is not a directory").arg(srcDir));
@@ -210,6 +217,20 @@ Result create(const QString &srcDir, const QString &archivePath,
     return Result::failure(message);
   };
 
+  for (const auto &extra : extraFiles) {
+    std::unique_ptr<struct archive_entry, void (*)(struct archive_entry *)> e(archive_entry_new(),
+                                                                              archive_entry_free);
+    const QByteArray name = extra.first.toUtf8();
+    archive_entry_set_pathname(e.get(), name.constData());
+    archive_entry_set_filetype(e.get(), AE_IFREG);
+    archive_entry_set_perm(e.get(), 0644);
+    archive_entry_set_size(e.get(), extra.second.size());
+    archive_entry_set_mtime(e.get(), QDateTime::currentSecsSinceEpoch(), 0);
+    if (archive_write_header(out.get(), e.get()) < ARCHIVE_WARN ||
+        archive_write_data(out.get(), extra.second.constData(), size_t(extra.second.size())) < 0)
+      return fail(QStringLiteral("Cannot add %1: %2").arg(extra.first, err(out.get())));
+  }
+
   for (;;) {
     if (task.cancelled()) return fail(QStringLiteral("Archive creation cancelled"));
     struct archive_entry *entry = archive_entry_new();
@@ -227,8 +248,14 @@ Result create(const QString &srcDir, const QString &archivePath,
     if (excluded(rel)) continue;  // not descending skips the whole subtree
     archive_read_disk_descend(disk.get());
 
-    const QByteArray relName = rel.toUtf8();
+    const QByteArray relName = (pathPrefix + rel).toUtf8();
     archive_entry_set_pathname(entry, relName.constData());
+    // Hard links name their target by source path; store it under the prefix too
+    if (const char *link = archive_entry_hardlink(entry)) {
+      const QByteArray target =
+          (pathPrefix + QDir(root).relativeFilePath(QFile::decodeName(link))).toUtf8();
+      archive_entry_set_hardlink(entry, target.constData());
+    }
     if (archive_write_header(out.get(), entry) < ARCHIVE_WARN)
       return fail(QStringLiteral("Cannot add %1: %2").arg(rel, err(out.get())));
 
@@ -257,6 +284,39 @@ Result create(const QString &srcDir, const QString &archivePath,
     return Result::failure(QStringLiteral("Cannot move %1 into place").arg(tmp));
   }
   return Result::success();
+}
+
+std::optional<QByteArray> readFile(const QString &archivePath, const QString &entryPath,
+                                   qint64 maxSize, QString *error) {
+  ReadPtr in(archive_read_new());
+  archive_read_support_filter_all(in.get());
+  archive_read_support_format_all(in.get());
+  const QByteArray file = QFile::encodeName(archivePath);
+  if (archive_read_open_filename(in.get(), file.constData(), 1 << 16) != ARCHIVE_OK) {
+    if (error) *error = err(in.get());
+    return std::nullopt;
+  }
+  struct archive_entry *entry;
+  while (archive_read_next_header(in.get(), &entry) == ARCHIVE_OK) {
+    QString name = QString::fromUtf8(archive_entry_pathname(entry));
+    if (name.startsWith("./")) name = name.mid(2);
+    if (name != entryPath || archive_entry_filetype(entry) != AE_IFREG) {
+      archive_read_data_skip(in.get());
+      continue;
+    }
+    if (archive_entry_size(entry) > maxSize) {
+      if (error) *error = QStringLiteral("%1 is too large").arg(entryPath);
+      return std::nullopt;
+    }
+    QByteArray data(archive_entry_size(entry), Qt::Uninitialized);
+    if (archive_read_data(in.get(), data.data(), size_t(data.size())) != data.size()) {
+      if (error) *error = err(in.get());
+      return std::nullopt;
+    }
+    return data;
+  }
+  if (error) *error = QStringLiteral("%1 is not in the archive").arg(entryPath);
+  return std::nullopt;
 }
 
 QStringList list(const QString &archivePath, QString *error) {

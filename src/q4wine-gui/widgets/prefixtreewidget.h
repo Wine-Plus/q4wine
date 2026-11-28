@@ -106,6 +106,8 @@ class PrefixTreeWidget : public QTreeWidget {
   void winefileOpenMountDir_Click(void);
 
   void menuCreatePrefix_Click(void);
+  void menuImportPrefix_Click(void);
+  void menuExportPrefix_Click(void);
   void menuSetupPrefix_Click(void);
   void menuConfigurePrefix_Click(void);
   void menuDeletePrefix_Click(void);

@@ -7,8 +7,10 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
 
 #include "backend/database.h"
+#include "backend/prefixtransfer.h"
 #include "backend/recipes.h"
 #include "backend/runner.h"
 #include "backend/winetool.h"
@@ -158,6 +160,54 @@ int prefixLauncher(const Args &a) {
 
 }  // namespace
 
+int prefixExport(const Args &a) {
+  const QString name = a.at(0), file = a.at(1);
+  if (name.isEmpty() || file.isEmpty()) return fail("usage: q4wine-ctl prefix export PREFIX FILE.tar.zst");
+  if (q4w::Result db = q4w::Database::ensureOpen(); !db) return fail(db.error);
+  QString archive = QFileInfo(file).absoluteFilePath();
+  if (!archive.endsWith(".tar.zst")) archive += ".tar.zst";
+  if (QFileInfo::exists(archive) && !a.has("force"))
+    return fail(archive + " exists (use --force to overwrite)");
+  QString error;
+  const auto plan = q4w::PrefixTransfer::planExport(name, &error);
+  if (!plan) return fail(error);
+  if (q4w::Result r = q4w::PrefixTransfer::writeExport(*plan, archive, consoleTask(a.has("quiet"))); !r)
+    return fail(r.error);
+  out() << "Exported " << name << " with " << plan->manifest.value("launchers").toArray().size()
+        << " launcher(s) to " << archive << " (" << QFileInfo(archive).size() / (1024 * 1024)
+        << " MiB)" << Qt::endl;
+  return 0;
+}
+
+int prefixImport(const Args &a) {
+  const QString file = a.at(0);
+  if (file.isEmpty()) return fail("usage: q4wine-ctl prefix import FILE [--name NAME] [--dir DIR] [--runner VERSION]");
+  if (q4w::Result db = q4w::Database::ensureOpen(); !db) return fail(db.error);
+  QString error;
+  const auto manifest = q4w::PrefixTransfer::readManifest(file, &error);
+  if (!manifest) return fail(error);
+  const QString name = a.value("name", manifest->value("name").toString());
+  if (name.isEmpty()) return fail("the archive has no prefix name; use --name");
+  if (q4w::Database::prefix(name)) return fail(QString("Prefix '%1' already exists; use --name").arg(name));
+  const QString dir = a.value("dir", q4w::PrefixTransfer::defaultImportDir(name));
+  QString version = a.value("runner");
+  if (version.isEmpty()) {
+    version = q4w::PrefixTransfer::suggestedVersion(*manifest);
+    const QString wanted = manifest->value("runner").toString();
+    if (version != wanted)
+      err() << "note: Wine version '" << wanted << "' is not installed here, using Default "
+            << "(install it with: q4wine-ctl runner install " << wanted << ")" << Qt::endl;
+  }
+  const auto unpacked =
+      q4w::PrefixTransfer::unpackImport(file, *manifest, name, dir, consoleTask(a.has("quiet")), &error);
+  if (!unpacked) return fail(error);
+  for (const QString &n : unpacked->notes) out() << "  " << n << Qt::endl;
+  if (q4w::Result r = q4w::PrefixTransfer::registerImport(*manifest, name, *unpacked, version); !r)
+    return fail(r.error + " (the files are in " + unpacked->prefixPath + ")");
+  out() << "Imported " << name << " into " << unpacked->prefixPath << " using " << version << Qt::endl;
+  return 0;
+}
+
 void registerPrefixCommands() {
   add({"prefix", "list", "prefix list", "Prefixes known to Q4Wine", {}, prefixList});
   add({"prefix", "create",
@@ -174,6 +224,12 @@ void registerPrefixCommands() {
        "prefix launcher PREFIX NAME EXE [--folder F] [--args A] [--description D]",
        "Add a program launcher (EXE as C:\\... or Unix path) to a prefix folder",
        {"folder", "args", "description"}, prefixLauncher});
+  add({"prefix", "export", "prefix export PREFIX FILE.tar.zst [--force] [--quiet]",
+       "Pack a prefix with its launchers and settings into one archive (stops its programs)",
+       {}, prefixExport});
+  add({"prefix", "import", "prefix import FILE [--name NAME] [--dir DIR] [--runner VERSION] [--quiet]",
+       "Unpack an exported prefix, adapt it to this user and register it with its launchers",
+       {"name", "dir", "runner"}, prefixImport});
 }
 
 }  // namespace ctl

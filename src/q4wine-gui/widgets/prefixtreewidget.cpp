@@ -18,6 +18,8 @@
 
 #include "prefixtreewidget.h"
 
+#include "q4wine-gui/manager/prefixtransferdialogs.h"
+
 PrefixTreeWidget::PrefixTreeWidget(QWidget *parent) : QTreeWidget(parent) {
   // Loading libq4wine-core.so
 #ifdef RELEASE
@@ -453,6 +455,18 @@ void PrefixTreeWidget::contextMenuEvent(QContextMenuEvent *event) {
           SLOT(menuCreatePrefix_Click()));
   menu->addAction(entry.release());
 
+  entry.reset(new QAction(CoreLib->loadIcon("document-import"),
+                          tr("Import prefix from archive..."), this));
+  entry->setStatusTip(tr("Import a prefix with its launchers from an archive"));
+  connect(entry.get(), SIGNAL(triggered()), this, SLOT(menuImportPrefix_Click()));
+  menu->addAction(entry.release());
+
+  entry.reset(new QAction(CoreLib->loadIcon("document-export"),
+                          tr("Export prefix to archive..."), this));
+  entry->setStatusTip(tr("Pack the prefix with its launchers and settings into an archive"));
+  connect(entry.get(), SIGNAL(triggered()), this, SLOT(menuExportPrefix_Click()));
+  menu->addAction(entry.release());
+
   entry.reset(new QAction(CoreLib->loadIcon("document-edit"),
                           tr("Configure prefix settings"), this));
   entry->setStatusTip(tr("Edit prefix settings"));
@@ -723,6 +737,17 @@ void PrefixTreeWidget::menuCreatePrefix_Click(void) {
     emit(prefixIndexChanged(settings.getPrefixName()));
   }
   return;
+}
+
+void PrefixTreeWidget::menuImportPrefix_Click(void) {
+  const QString name = importPrefixFromArchive(this);
+  if (name.isEmpty()) return;
+  emit(updateDatabaseConnections());
+  emit(prefixIndexChanged(name));
+}
+
+void PrefixTreeWidget::menuExportPrefix_Click(void) {
+  if (!this->prefixName.isEmpty()) exportPrefixToArchive(this, this->prefixName);
 }
 
 void PrefixTreeWidget::menuConfigurePrefix_Click(void) {

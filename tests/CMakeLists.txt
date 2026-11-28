@@ -9,6 +9,7 @@ set(Q4WINE_TESTS
     test_diagnostics
     test_dllcomponents
     test_downloader
+    test_prefixtransfer
     test_recipes
     test_registry
     test_repository
