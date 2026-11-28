@@ -40,7 +40,7 @@ jobs:
             build-essential cmake ninja-build pkg-config \
             libgl1-mesa-dev libglx-dev libopengl-dev \
             zlib1g-dev liblzma-dev libzstd-dev libbz2-dev \
-            icoutils xvfb xauth \
+            icoutils xvfb xauth patchelf \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-render-util0 libxcb-util1 libxcb-xkb1 \
             libxkbcommon0 libxkbcommon-x11-0
@@ -86,6 +86,11 @@ jobs:
           # install-qt-action points these at the runner's Qt; the bundle must
           # work without them.
           unset QT_PLUGIN_PATH LD_LIBRARY_PATH QML2_IMPORT_PATH
+          # Bundled libraries must find each other, not rely on the system's
+          # copies (the runner has them installed, so check RUNPATH directly)
+          for f in "$b"/lib/*.so*; do
+            objdump -p "$f" | grep -qE "RUNPATH|RPATH" || { echo "::error::$(basename "$f") has no RUNPATH"; exit 1; }
+          done
           "$b/bin/q4wine-ctl" --help > /dev/null
           "$b/bin/q4wine-ctl" recipe list
           # The bundle only ships the xcb platform plugin, so start the GUI on a

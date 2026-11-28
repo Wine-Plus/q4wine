@@ -17,7 +17,8 @@
 #     share/q4wine/{theme,l10n,recipes}
 #
 # lib/ and plugins/ are siblings exactly as in a Qt installation, so Qt's own
-# relative RUNPATHs resolve unchanged and nothing needs patchelf.
+# relative RUNPATHs resolve unchanged. The system libraries copied into lib/
+# have no RUNPATH; patchelf gives them $ORIGIN so they find each other.
 #
 # What is bundled, and what is deliberately not:
 #
@@ -283,6 +284,18 @@ glibc_floor_of()
 {
 	objdump -T "$1" 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1
 }
+
+# The xcb-util family, libxcb-cursor and xkbcommon need each other. Without a
+# RUNPATH their dependencies are looked up on the system only, and the GUI
+# fails to start where those libraries are not installed.
+if ! command -v patchelf > /dev/null 2>&1; then
+	echo "deploy-linux: patchelf is required" >&2
+	exit 1
+fi
+for f in "$APPDIR"/lib/*.so*; do
+	[ -f "$f" ] && [ ! -L "$f" ] || continue
+	[ -n "$(patchelf --print-rpath "$f")" ] || patchelf --set-rpath '$ORIGIN' "$f"
+done
 
 QT_FLOOR=$(
 	for f in "$QTLIB"/libQt6*.so.6; do

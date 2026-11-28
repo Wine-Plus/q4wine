@@ -26,6 +26,12 @@ OPT=$ROOT/opt/$PKG
 
 mkdir -p "$ROOT/opt" "$ROOT/usr/bin" "$ROOT/usr/share/doc/$PKG" "$ROOT/DEBIAN"
 cp -a "$SRC" "$OPT"
+# Bundles up to 2.0.1 lack RUNPATH on the copied system libraries (fixed in
+# deploy-linux.sh); give them $ORIGIN so they find each other.
+for f in "$OPT"/lib/*.so*; do
+  [ -f "$f" ] && [ ! -L "$f" ] || continue
+  [ -n "$(patchelf --print-rpath "$f")" ] || patchelf --set-rpath '$ORIGIN' "$f"
+done
 # install.sh is for the tarball; the package does its job
 rm -f "$OPT/install.sh" "$OPT/q4wine"
 for c in q4wine q4wine-ctl q4wine-cli; do ln -s "/opt/$PKG/bin/$c" "$ROOT/usr/bin/$c"; done
