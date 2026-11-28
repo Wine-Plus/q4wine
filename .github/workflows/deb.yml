@@ -58,6 +58,9 @@ jobs:
           q4wine-ctl --help > /dev/null
           q4wine-ctl recipe list
           q4wine-ctl repo list | grep -q Wine-Plus
+          # Every bundled library and plugin must find its dependencies
+          missing=$(find /opt/q4wine-plus -name '*.so*' -type f -exec ldd {} \; 2>/dev/null | grep 'not found' | sort -u || true)
+          if [ -n "$missing" ]; then echo "::error::missing libraries:"; echo "$missing"; exit 1; fi
           xvfb-run -a q4wine --version
           test -f /usr/share/applications/q4wine.desktop
           apt-get remove -y -q q4wine-plus
