@@ -120,6 +120,34 @@ QString Prefix::getName(const QString &prefix_path) const {
   return value;
 }
 
+QString Prefix::getOptions(const QString &prefix_name) const {
+  QString value;
+  QSqlQuery query;
+  query.prepare("SELECT options FROM prefix WHERE name=:prefix_name");
+  query.bindValue(":prefix_name", prefix_name);
+  // Fails on a database without the column; that is a prefix without options.
+  if (query.exec() && query.first()) value = query.value(0).toString();
+  query.clear();
+  return value;
+}
+
+bool Prefix::setOptions(const QString &prefix_name,
+                        const QString &json) const {
+  QSqlQuery query;
+  query.prepare("UPDATE prefix SET options=:options WHERE name=:prefix_name");
+  if (json.isEmpty()) {
+    query.bindValue(":options", QVariant(QMetaType::fromType<QString>()));
+  } else {
+    query.bindValue(":options", json);
+  }
+  query.bindValue(":prefix_name", prefix_name);
+  if (!query.exec()) {
+    qDebug() << "SqlError: " << query.lastError();
+    return false;
+  }
+  return true;
+}
+
 QHash<QString, QString> Prefix::getByName(const QString &prefix_name) const {
   QHash<QString, QString> values;
 

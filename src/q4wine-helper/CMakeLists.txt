@@ -23,6 +23,7 @@ SET( Q4WINE_HELPER_SOURCES
     ${CMAKE_SOURCE_DIR}/src/core/database/versions.cpp
     ${CMAKE_SOURCE_DIR}/src/core/database/logging.cpp
     ${CMAKE_SOURCE_DIR}/src/core/database/prefix.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/prefixoptions.cpp
     ${CMAKE_SOURCE_DIR}/src/q4wine-helper/wineobject.cpp
 )
 

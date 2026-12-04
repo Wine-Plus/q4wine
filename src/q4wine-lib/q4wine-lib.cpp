@@ -2066,7 +2066,11 @@ void corelib::createPrefixDBStructure(const QString &prefixName) {
     db_icon.addIcon("", "winecfg.exe", "winecfg",
                     "Configure the general settings for Wine", prefixName,
                     "system", "winecfg");
-    db_icon.addIcon("--backend=user cmd", "wineconsole", "wineconsole",
+    // No "--backend=user" in front of it: Wine dropped that option with its
+    // new console in 5.x, and wineconsole now takes it for the name of the
+    // program to run - the window opens and closes again. The user backend
+    // was the default of the old console anyway.
+    db_icon.addIcon("cmd", "wineconsole", "wineconsole",
                     "Wineconsole is similar to wine command wcmd", prefixName,
                     "system", "wineconsole");
     db_icon.addIcon("", "uninstaller.exe", "uninstaller",

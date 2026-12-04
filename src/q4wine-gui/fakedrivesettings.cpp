@@ -244,7 +244,7 @@ void FakeDriveSettings::cmdOk_Click() {
     version = "win95";
   } else if (comboFakeVersion->currentText() == "Windows NT 4.0") {
     version = "nt40";
-  } else if (comboFakeVersion->currentText() == "Windows NT 3.0") {
+  } else if (comboFakeVersion->currentText() == "Windows NT 3.5") {
     version = "nt351";
   } else if (comboFakeVersion->currentText() == "Windows 3.1") {
     version = "win31";
@@ -1323,7 +1323,7 @@ void FakeDriveSettings::loadSettings() {
           comboFakeVersion->findText("Windows NT 4.0"));
     } else if (version == "nt351") {
       comboFakeVersion->setCurrentIndex(
-          comboFakeVersion->findText("Windows NT 3.0"));
+          comboFakeVersion->findText("Windows NT 3.5"));
     } else if (version == "win31") {
       comboFakeVersion->setCurrentIndex(
           comboFakeVersion->findText("Windows 3.1"));

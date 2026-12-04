@@ -325,6 +325,14 @@ void PrefixControlWidget::prefixDelete_Click() {
   msgBox.addButton(&dontPrompt, QMessageBox::ActionRole);
 
   if (msgBox.exec() == QMessageBox::Ok) {
+    // Stop what is running in the prefix first. Its processes would
+    // otherwise live on out of reach of q4wine - in a directory that is gone,
+    // if it is removed below - and a prefix created again under the same path
+    // would find itself attached to their wineserver. This has to come before
+    // the prefix leaves the database: the wineserver is found through the
+    // prefix's settings.
+    if (QDir(prefixPath).exists()) CoreLib->killWineServer(prefixPath, "");
+
     if (dontPrompt.checkState() == Qt::Checked) {
       CoreLib->removeDirectory(prefixPath);
     }

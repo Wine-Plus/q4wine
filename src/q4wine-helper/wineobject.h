@@ -39,6 +39,7 @@
 #include "core/database/versions.h"
 #include "logging.h"
 #include "prefix.h"
+#include "src/core/prefixoptions.h"
 #include "q4wine-lib.h"
 
 class WineObject : public QObject {
@@ -84,6 +85,7 @@ class WineObject : public QObject {
   QString stdout;
   QString prefixName;
   QString prefixPath;
+  QString prefixPathRaw;  //!< as stored, not escaped for the shell
   QString prefixArch;
   QString prefixDllPath;
   int prefixId;
@@ -92,6 +94,7 @@ class WineObject : public QObject {
   QString prefixServer;
   QString prefixBinary;
   QString prefixRunString;
+  PrefixOptions prefixOptions;
 
   QString programBinary;
   QString programBinaryName;

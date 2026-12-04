@@ -795,6 +795,13 @@ void PrefixTreeWidget::menuDeletePrefix_Click(void) {
                                .arg(prefixName),
                            QMessageBox::Ok,
                            QMessageBox::Cancel) == QMessageBox::Ok) {
+    // Stop what is running in the prefix first, while it can still be found
+    // in the database: afterwards its processes would be out of reach of
+    // q4wine. The prefix directory itself is left alone here.
+    const QString prefixPath = db_prefix.getPath(this->prefixName);
+    if (!prefixPath.isEmpty() && QDir(prefixPath).exists())
+      CoreLib->killWineServer(prefixPath, "");
+
     if (db_icon.delIconsByPrefixName(this->prefixName))
       if (db_dir.delDir(this->prefixName)) {
         db_prefix.delByName(this->prefixName);

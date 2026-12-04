@@ -29,6 +29,7 @@
 #include "src/core/database/dir.h"
 #include "src/core/database/icon.h"
 #include "src/core/database/prefix.h"
+#include "src/core/prefixoptions.h"
 #include "src/core/database/versions.h"
 #include "src/q4wine-gui/versions.h"
 #ifndef _OS_DARWIN_
@@ -90,6 +91,23 @@ class PrefixSettings : public QDialog, public Ui::PrefixSettings {
   bool addNew;
 
   void getVersionsList();
+
+  /*! \brief The "Options" tab: what applies to every program of the prefix.
+   *
+   * Built in code rather than in the .ui file, next to the three tabs that
+   * come from there.
+   */
+  void createOptionsTab();
+  void showOptions(const PrefixOptions &options);
+  PrefixOptions readOptions() const;
+
+  class QCheckBox *chkBlockNetwork;
+  class QCheckBox *chkProtectFiles;
+  class QPlainTextEdit *txtWritablePaths;
+  class QCheckBox *chkNoMenuEntries;
+  class QComboBox *comboDesktop;
+  class QLineEdit *txtDllOverrides;
+  class QPlainTextEdit *txtEnvironment;
 
  private slots:
   /*!

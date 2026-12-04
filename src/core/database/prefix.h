@@ -70,6 +70,15 @@ class Prefix {
   QString getPath(const QString &prefix_name) const;
   QString getName(const QString &prefix_path) const;
 
+  /*! \brief The prefix's options, as the JSON PrefixOptions reads.
+   *
+   * Empty for a prefix without any - and for a database from before there
+   * were options, which is why this is not part of getByName: a launcher
+   * started by an old menu entry must still run on such a database.
+   */
+  QString getOptions(const QString &prefix_name) const;
+  bool setOptions(const QString &prefix_name, const QString &json) const;
+
   /*! \brief This function deletes all prefix fields by prefix_name keys value
    * from table.
    *

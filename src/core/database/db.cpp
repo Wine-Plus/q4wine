@@ -312,5 +312,31 @@ bool DataBase::fixup() {
       return false;
     }
   }
+  // Per-prefix options (PrefixOptions), as JSON.
+  if (!query.exec("SELECT options FROM prefix")) {
+    if (!query.exec("ALTER TABLE prefix ADD COLUMN options TEXT")) {
+      qDebug() << "[EE] Cannot alter prefix table";
+      return false;
+    }
+  }
+  // Console launchers made by earlier versions start wineconsole with
+  // "--backend=user", an option Wine dropped with its new console: it is now
+  // taken for the name of the program to run, and the console window closes
+  // as soon as it opened. The old console used that backend by default, so
+  // the option can go for every Wine version.
+  if (!query.exec("UPDATE icon SET cmdargs=ltrim(substr(cmdargs, 15)) "
+                  "WHERE exec='wineconsole' AND "
+                  "(cmdargs='--backend=user' OR "
+                  "cmdargs LIKE '--backend=user %')")) {
+    qDebug() << "[EE] Cannot update the wineconsole launchers";
+  }
+  // Launchers for batch files, made by dropping one onto a folder, pass the
+  // file straight to wineconsole, which no longer runs it that way. Put cmd
+  // in between, as new ones have it.
+  if (!query.exec("UPDATE icon SET cmdargs='cmd /c ''' || cmdargs || '''' "
+                  "WHERE exec='wineconsole' AND lower(cmdargs) LIKE '%.bat' "
+                  "AND cmdargs NOT LIKE 'cmd %' AND cmdargs NOT LIKE '%''%'")) {
+    qDebug() << "[EE] Cannot update the batch file launchers";
+  }
   return true;
 }

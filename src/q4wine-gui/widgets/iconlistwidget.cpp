@@ -240,8 +240,11 @@ void IconListWidget::startDrop(QList<QUrl> files) {
 
       if (files.at(i).toLocalFile().contains(".bat", Qt::CaseInsensitive)) {
         QString localfile = files.at(i).toLocalFile();
-        file = "--backend=user ";
-        file.append(localfile.split("/").last());
+        // Through cmd, see WineObject::runSys for the same with a batch
+        // file run directly.
+        file = QString("cmd /c '%1'")
+                   .arg(CoreLib->getShellEscapeString(
+                       localfile.split("/").last()));
         db_icon.addIcon(file, "wineconsole", "", "", this->prefixName,
                         this->dirName, fileName, "", "", "", "",
                         localfile.left(localfile.length() -

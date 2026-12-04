@@ -51,7 +51,9 @@ bool WineObject::setPrefix(const QString &prefix) {
   this->prefixName = prefix_info.value("name");
   this->prefixArch = prefix_info.value("arch");
   this->prefixRunString = prefix_info.value("run_string");
+  this->prefixOptions = PrefixOptions::fromJson(db_prefix.getOptions(prefix));
   this->prefixPath = CoreLib->getStrictEscapeString(prefix_info.value("path"));
+  this->prefixPathRaw = prefix_info.value("path");
   if (!prefix_info.value("bin").isEmpty()) {
     this->prefixBinary =
         CoreLib->getStrictEscapeString(prefix_info.value("bin"));
@@ -182,11 +184,19 @@ QString WineObject::createEnvString() {
   if (!this->programDisplay.isEmpty())
     env.append(QString(" DISPLAY='%1' ").arg(this->programDisplay));
 
-  if (!this->overrideDllList.isEmpty())
-    env.append(QString(" WINEDLLOVERRIDES=%1 ").arg(this->overrideDllList));
+  // The prefix's overrides first, the launcher's own after them: where both
+  // name a DLL, the launcher's wins.
+  const QString overrides =
+      this->prefixOptions.mergedDllOverrides(this->overrideDllList);
+  if (!overrides.isEmpty())
+    env.append(QString(" WINEDLLOVERRIDES=%1 ").arg(overrides));
 
   if (!this->programLang.isEmpty())
     env.append(QString(" LC_ALL='%1' ").arg(this->programLang));
+
+  // The prefix's own variables last, so that they win over all of the above.
+  foreach (const QString &assignment, this->prefixOptions.envAssignments())
+    env.append(QString(" %1 ").arg(assignment));
 
   return env;
 }
@@ -242,13 +252,45 @@ int WineObject::runSys() {
     run_string.replace("%CONSOLE_ARGS%", "");
   }
 
+  //
+  // The sandbox the prefix asks for - no network, no writing outside of the
+  // prefix - goes in front of env, which every template has and which is
+  // never empty: so it needs no placeholder of its own, and applies to
+  // prefixes whose run string was stored before there was such a thing.
+  //
+  // Stopping the wineserver is left out of it; that is not a program of the
+  // prefix, and has to work even where the sandbox cannot be set up.
+  //
+  QString sandbox;
+  QString sandbox_error;
+  if (this->prefixOptions.wantsSandbox() &&
+      this->programBinary != "wineserver") {
+    const QString bwrap = CoreLib->getWhichOut("bwrap", false);
+    if (bwrap.isEmpty()) {
+      sandbox_error =
+          "This prefix is set to run its programs without network access or "
+          "without write access outside of the prefix. That needs bubblewrap "
+          "(the bwrap program), which is not installed. Install it, or "
+          "switch the options off in the prefix settings.";
+    } else {
+      sandbox = this->prefixOptions.sandboxCommand(
+          bwrap, this->prefixPathRaw,
+          QString::fromLocal8Bit(qgetenv("XDG_RUNTIME_DIR")));
+    }
+  }
+
   if (!env.isEmpty()) {
-    run_string.replace("%ENV_BIN%", CoreLib->getWhichOut("env"));
+    run_string.replace("%ENV_BIN%", sandbox + CoreLib->getWhichOut("env"));
     run_string.replace("%ENV_ARGS%", env);
   } else {
     run_string.replace("%ENV_BIN%", "");
     run_string.replace("%ENV_ARGS%", "");
   }
+
+  // A launcher without a virtual desktop of its own gets the prefix's.
+  if (this->programDesktop.isEmpty() && this->programBinary != "wineserver" &&
+      this->prefixOptions.validationError().isEmpty())
+    this->programDesktop = this->prefixOptions.desktop.trimmed();
 
   if (!this->programWrkDir.isEmpty()) {
     run_string.replace("%WORK_DIR%",
@@ -312,8 +354,13 @@ int WineObject::runSys() {
           QString("/i %1 %2").arg(this->programBinary).arg(programArgs);
       run_string.replace("%PROGRAM_ARGS%", programArgs);
     } else if (this->programBinary.endsWith(".bat")) {
+      // Through cmd: wineconsole itself starts a program, and no longer
+      // takes a bare batch file for one - the console closes at once. The
+      // quotes are for names with spaces in them.
       run_string.replace("%PROGRAM_BIN%", "wineconsole");
-      programArgs = QString("%1 %2").arg(this->programBinary).arg(programArgs);
+      programArgs = QString("cmd /c \'%1\' %2")
+                        .arg(this->programBinary)
+                        .arg(programArgs);
       run_string.replace("%PROGRAM_ARGS%", programArgs);
     } else {
       run_string.replace("%PROGRAM_BIN%",
@@ -346,6 +393,21 @@ int WineObject::runSys() {
         "Can't load version information. Check prefix and/or version "
         "settings.");
     return 10;
+  }
+
+  // Rather not run at all than run without what was asked for.
+  if (!sandbox_error.isEmpty()) {
+    stdout.append("Exit code:");
+    stdout.append("\n");
+    stdout.append(QString("%1").arg(11));
+    stdout.append("\n");
+    stdout.append("App STDOUT and STDERR output:\n");
+    stdout.append(sandbox_error);
+    QTextStream(stderr) << sandbox_error << Qt::endl;
+    this->sendMessage(QString("error/%1/%2")
+                          .arg(this->programBinaryName)
+                          .arg(this->prefixName));
+    return 11;
   }
 
   fp = popen(run_string.toStdString().c_str(), "r");

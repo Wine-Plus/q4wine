@@ -27,6 +27,7 @@ SET( Q4WINE_GUI_SOURCES
     ${CMAKE_SOURCE_DIR}/src/core/database/versions.cpp
     ${CMAKE_SOURCE_DIR}/src/core/database/sysconfig.cpp
     ${CMAKE_SOURCE_DIR}/src/core/registry.cpp
+    ${CMAKE_SOURCE_DIR}/src/core/prefixoptions.cpp
     ${CMAKE_SOURCE_DIR}/src/q4wine-gui/about.cpp
     ${CMAKE_SOURCE_DIR}/src/q4wine-gui/appsettings.cpp
     ${CMAKE_SOURCE_DIR}/src/q4wine-gui/iconsettings.cpp

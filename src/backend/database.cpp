@@ -240,7 +240,7 @@ Result addPrefix(const QString &name, const QString &path, const QString &arch,
   struct Sys { const char *exec, *icon, *desc, *name, *args; };
   static const Sys sys[] = {
       {"winecfg.exe", "winecfg", "Configure the general settings for Wine", "winecfg", ""},
-      {"wineconsole", "wineconsole", "Wineconsole is similar to wine command wcmd", "wineconsole", "--backend=user cmd"},
+      {"wineconsole", "wineconsole", "Wineconsole is similar to wine command wcmd", "wineconsole", "cmd"},
       {"uninstaller.exe", "uninstaller", "Uninstall Windows programs under Wine properly", "uninstaller", ""},
       {"regedit.exe", "regedit", "Wine registry editor", "regedit", ""},
       {"explorer.exe", "explorer", "Browse the files in the virtual Wine Drive", "explorer", ""},

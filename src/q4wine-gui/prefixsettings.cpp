@@ -18,6 +18,15 @@
 
 #include "prefixsettings.h"
 
+#include <QCheckBox>
+#include <QComboBox>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QVBoxLayout>
+
 PrefixSettings::PrefixSettings(QString prefix_name, QWidget *parent,
                                Qt::WindowFlags f)
     : QDialog(parent, f) {
@@ -145,6 +154,9 @@ PrefixSettings::PrefixSettings(QString prefix_name, QWidget *parent,
 
   txtRunString->setText(result.value("run_string"));
 
+  createOptionsTab();
+  showOptions(PrefixOptions::fromJson(db_prefix.getOptions(prefix_name)));
+
   cmdGetMountPoint->installEventFilter(this);
 
   cmdOk->setFocus(Qt::ActiveWindowFocusReason);
@@ -214,6 +226,9 @@ PrefixSettings::PrefixSettings(QWidget *parent, Qt::WindowFlags f)
   txtRunString->setText(RUN_STRING_TEMPLATE_DEFAULT);
   // comboArchList->setEnabled(false);
 
+  createOptionsTab();
+  showOptions(PrefixOptions());
+
   txtPrefixName->setFocus(Qt::ActiveWindowFocusReason);
   return;
 }
@@ -263,6 +278,13 @@ void PrefixSettings::cmdOk_Click() {
     QMessageBox::critical(
         this, tr("Error"),
         tr("Fail to load version by name: %1").arg(ver.name_));
+    return;
+  }
+
+  const PrefixOptions options = readOptions();
+  const QString optionsError = options.validationError();
+  if (!optionsError.isEmpty()) {
+    QMessageBox::warning(this, tr("Error"), optionsError);
     return;
   }
 
@@ -322,8 +344,141 @@ void PrefixSettings::cmdOk_Click() {
 #endif
   }
 
+  db_prefix.setOptions(txtPrefixName->text(), options.toJson());
+
   accept();
   return;
+}
+
+void PrefixSettings::createOptionsTab() {
+  QWidget *tab = new QWidget(twbGeneral);
+  QVBoxLayout *layout = new QVBoxLayout(tab);
+
+  const bool haveBwrap = !CoreLib->getWhichOut("bwrap", false).isEmpty();
+
+  // ---- isolation
+  QGroupBox *isolation = new QGroupBox(tr("Isolation"), tab);
+  QVBoxLayout *isolationLayout = new QVBoxLayout(isolation);
+
+  chkBlockNetwork = new QCheckBox(tr("Block network access"), isolation);
+  chkBlockNetwork->setToolTip(
+      tr("Programs of this prefix run without any network: no Internet, no "
+         "local network, no update checks.\n"
+         "Each program started from Q4Wine gets a network of its own with "
+         "nothing in it, so two programs started separately cannot talk to "
+         "each other over 127.0.0.1 either."));
+  isolationLayout->addWidget(chkBlockNetwork);
+
+  chkProtectFiles = new QCheckBox(
+      tr("Protect my files: programs can write inside the prefix only"),
+      isolation);
+  chkProtectFiles->setToolTip(
+      tr("Everything outside of the prefix is read-only for the programs of "
+         "this prefix - your home directory included, also through the Z: "
+         "drive and the Documents and Desktop folders Wine links to it.\n"
+         "Saving a file anywhere else fails unless the folder is listed "
+         "below."));
+  isolationLayout->addWidget(chkProtectFiles);
+
+  QLabel *lblWritable = new QLabel(
+      tr("Folders that stay writable, one per line:"), isolation);
+  isolationLayout->addWidget(lblWritable);
+  txtWritablePaths = new QPlainTextEdit(isolation);
+  txtWritablePaths->setPlaceholderText(
+      QString("%1/Documents/Work").arg(QDir::homePath()));
+  txtWritablePaths->setMaximumHeight(58);
+  txtWritablePaths->setTabChangesFocus(true);
+  isolationLayout->addWidget(txtWritablePaths);
+  lblWritable->setEnabled(false);
+  txtWritablePaths->setEnabled(false);
+  connect(chkProtectFiles, SIGNAL(toggled(bool)), lblWritable,
+          SLOT(setEnabled(bool)));
+  connect(chkProtectFiles, SIGNAL(toggled(bool)), txtWritablePaths,
+          SLOT(setEnabled(bool)));
+
+  QLabel *lblIsolation = new QLabel(isolation);
+  lblIsolation->setWordWrap(true);
+  if (haveBwrap) {
+    lblIsolation->setText(
+        tr("Applies to programs started from Q4Wine and its menu entries, "
+           "from the next start on. Winetricks and the component installers "
+           "are not restricted - they have to download."));
+  } else {
+    lblIsolation->setText(
+        tr("Both need bubblewrap (the \"bwrap\" program), which is not "
+           "installed. With one of them switched on, programs of this prefix "
+           "will not start until it is."));
+  }
+  isolationLayout->addWidget(lblIsolation);
+  layout->addWidget(isolation);
+
+  // ---- defaults for the programs
+  QGroupBox *programs = new QGroupBox(tr("For every program"), tab);
+  QFormLayout *form = new QFormLayout(programs);
+
+  comboDesktop = new QComboBox(programs);
+  comboDesktop->setEditable(true);
+  comboDesktop->addItem(QString());
+  comboDesktop->addItems(QStringList() << "800x600" << "1024x768" << "1280x720"
+                                       << "1280x1024" << "1600x900"
+                                       << "1920x1080");
+  comboDesktop->lineEdit()->setPlaceholderText(tr("none"));
+  comboDesktop->setToolTip(
+      tr("Run programs in a virtual desktop of this size. A launcher that "
+         "sets a desktop size of its own keeps that."));
+  form->addRow(tr("Virtual desktop:"), comboDesktop);
+
+  txtDllOverrides = new QLineEdit(programs);
+  txtDllOverrides->setPlaceholderText("d3d9=n,b;dinput8=n");
+  txtDllOverrides->setToolTip(
+      tr("WINEDLLOVERRIDES for every program of the prefix. What a launcher "
+         "overrides itself is added to it, and wins where both name a DLL."));
+  form->addRow(tr("DLL overrides:"), txtDllOverrides);
+
+  chkNoMenuEntries =
+      new QCheckBox(tr("Do not let Wine create menu and desktop entries"),
+                    programs);
+  chkNoMenuEntries->setToolTip(
+      tr("Installers ask Wine to add their shortcuts to the system's "
+         "application menu and desktop, and to register file types. This "
+         "switches that off (winemenubuilder) for the prefix."));
+  form->addRow(QString(), chkNoMenuEntries);
+
+  txtEnvironment = new QPlainTextEdit(programs);
+  txtEnvironment->setPlaceholderText("WINEESYNC=1\nDXVK_HUD=fps");
+  txtEnvironment->setToolTip(
+      tr("Environment variables, one NAME=value per line. They are set last "
+         "and so win over what Q4Wine sets itself."));
+  txtEnvironment->setMaximumHeight(72);
+  txtEnvironment->setTabChangesFocus(true);
+  form->addRow(tr("Environment:"), txtEnvironment);
+  layout->addWidget(programs);
+
+  layout->addStretch();
+  twbGeneral->addTab(tab, tr("Options"));
+}
+
+void PrefixSettings::showOptions(const PrefixOptions &options) {
+  chkBlockNetwork->setChecked(options.blockNetwork);
+  chkProtectFiles->setChecked(options.protectFiles);
+  txtWritablePaths->setPlainText(options.writablePaths.join('\n'));
+  chkNoMenuEntries->setChecked(options.noMenuEntries);
+  comboDesktop->setCurrentText(options.desktop);
+  txtDllOverrides->setText(options.dllOverrides);
+  txtEnvironment->setPlainText(options.env.join('\n'));
+}
+
+PrefixOptions PrefixSettings::readOptions() const {
+  PrefixOptions options;
+  options.blockNetwork = chkBlockNetwork->isChecked();
+  options.protectFiles = chkProtectFiles->isChecked();
+  options.writablePaths =
+      txtWritablePaths->toPlainText().split('\n', Qt::SkipEmptyParts);
+  options.noMenuEntries = chkNoMenuEntries->isChecked();
+  options.desktop = comboDesktop->currentText().trimmed();
+  options.dllOverrides = txtDllOverrides->text().trimmed();
+  options.env = txtEnvironment->toPlainText().split('\n', Qt::SkipEmptyParts);
+  return options;
 }
 
 bool PrefixSettings::eventFilter(QObject *obj, QEvent *event) {
