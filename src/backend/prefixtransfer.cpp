@@ -210,6 +210,14 @@ std::optional<ExportPlan> planExport(const QString &prefixName, QString *error) 
     for (int i = 0; i < r.count(); ++i)
       if (!p.value(i).isNull()) settings[r.fieldName(i)] = p.value(i).toString();
   }
+  // The prefix's options (PrefixOptions, JSON). A query of its own: a
+  // database the GUI has not opened since there are options has no such
+  // column, and that must not cost the export the other settings.
+  QSqlQuery po;
+  po.prepare("SELECT options FROM prefix WHERE id=:id");
+  po.bindValue(":id", rec->id);
+  if (po.exec() && po.next() && !po.value(0).toString().isEmpty())
+    settings["options"] = po.value(0).toString();
 
   QJsonArray folders;
   QSqlQuery d;
@@ -459,6 +467,27 @@ Result registerImport(const QJsonObject &manifest, const QString &name,
   p.bindValue(":v", versionName.isEmpty() ? QStringLiteral("Default") : versionName);
   if (!p.exec()) return fail(p);
   const QVariant prefixId = p.lastInsertId();
+
+  // The options travel with the prefix. The folders that stay writable are
+  // paths on the other machine, and move like those of the launchers do.
+  // Not worth failing the import over if the column is not there yet.
+  if (settings.value("options").isString()) {
+    QJsonObject options =
+        QJsonDocument::fromJson(settings.value("options").toString().toUtf8()).object();
+    if (options.value("writablePaths").isArray()) {
+      QJsonArray paths;
+      for (const QJsonValue &path : options.value("writablePaths").toArray())
+        paths << rel.apply(path.toString());
+      options["writablePaths"] = paths;
+    }
+    if (!options.isEmpty()) {
+      QSqlQuery po;
+      po.prepare("UPDATE prefix SET options=:o WHERE id=:id");
+      po.bindValue(":o", QString::fromUtf8(QJsonDocument(options).toJson(QJsonDocument::Compact)));
+      po.bindValue(":id", prefixId);
+      po.exec();
+    }
+  }
 
   QMap<QString, QVariant> dirIds;
   auto dirId = [&](const QString &folder) -> QVariant {

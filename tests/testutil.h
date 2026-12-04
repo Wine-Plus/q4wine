@@ -79,7 +79,7 @@ inline QUrl makeRunnerRepo(const QString &base, const QString &name, bool corrup
 inline const char *kSchema[] = {
     "CREATE TABLE prefix (wine_dllpath TEXT, wine_loader TEXT, wine_server TEXT, wine_exec TEXT, "
     "cdrom_mount TEXT, id INTEGER PRIMARY KEY, name TEXT, path TEXT, version TEXT, arch TEXT, "
-    "mountpoint_windrive TEXT, run_string TEXT, version_id INTEGER)",
+    "mountpoint_windrive TEXT, run_string TEXT, version_id INTEGER, options TEXT)",
     "CREATE TABLE dir (id INTEGER PRIMARY KEY, name TEXT, prefix_id NUMERIC)",
     "CREATE TABLE icon (wrkdir TEXT, override TEXT, winedebug TEXT, useconsole NUMERIC, display TEXT, "
     "cmdargs TEXT, exec TEXT, icon_path TEXT, desc TEXT, desktop TEXT, nice TEXT, dir_id NUMERIC, "

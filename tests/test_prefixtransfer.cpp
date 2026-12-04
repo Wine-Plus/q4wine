@@ -1,6 +1,8 @@
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSqlQuery>
 
 #include "backend/archive.h"
@@ -52,6 +54,14 @@ class TestPrefixTransfer : public QObject {
     QVERIFY(q4w::Database::addPrefix("game", src, "win64", "Default").ok);
     QVERIFY(q4w::Database::addLauncher("game", "Games", "Game", src + "/drive_c/Games/game.exe",
                                        "-fullscreen", src + "/drive_c/Games", "A game").ok);
+
+    // Options as the prefix settings dialog stores them (PrefixOptions)
+    QSqlQuery o;
+    o.prepare("UPDATE prefix SET options=:o WHERE name='game'");
+    o.bindValue(":o", QString("{\"blockNetwork\":true,\"env\":[\"DXVK_HUD=fps\"],"
+                              "\"writablePaths\":[\"/home/olduser/Work\",\"%1/drive_c/Games\","
+                              "\"/srv/shared\"]}").arg(src));
+    QVERIFY(o.exec());
   }
 
   void exportAndImport() {
@@ -116,6 +126,16 @@ class TestPrefixTransfer : public QObject {
     QSqlQuery o("SELECT COUNT(*) FROM icon WHERE prefix_id=(SELECT id FROM prefix WHERE name='game')");
     QVERIFY(n.next() && o.next());
     QCOMPARE(n.value(0).toInt(), o.value(0).toInt());  // no duplicated system launchers
+
+    // The options came along, with the writable folders moved like the rest
+    QVERIFY(m->value("settings").toObject().value("options").isString());
+    QSqlQuery po("SELECT options FROM prefix WHERE name='game2'");
+    QVERIFY(po.next());
+    const QJsonObject options = QJsonDocument::fromJson(po.value(0).toString().toUtf8()).object();
+    QVERIFY(options.value("blockNetwork").toBool());
+    QCOMPARE(options.value("env").toArray(), QJsonArray{"DXVK_HUD=fps"});
+    QCOMPARE(options.value("writablePaths").toArray(),
+             (QJsonArray{QDir::homePath() + "/Work", dest + "/drive_c/Games", "/srv/shared"}));
 
     // A second import into the same folder or under the same name is refused
     QVERIFY(!q4w::PrefixTransfer::unpackImport(archive, *m, "game3", dest, q4w::WineRunner(), {}, &error));
